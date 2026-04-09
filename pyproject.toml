@@ -1,7 +1,17 @@
 [project]
 name = "pokemoncalculator"
 version = "0.1.0"
-description = "Add your description here"
+description = "Pokemon speed comparison TUI tool"
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "rich>=14.0",
+    "beautifulsoup4>=4.12",
+    "httpx>=0.28",
+    "rapidfuzz>=3.0",
+    "google-genai>=1.0",
+    "ollama>=0.5",
+]
+
+[project.scripts]
+pokecalc = "main:main"
