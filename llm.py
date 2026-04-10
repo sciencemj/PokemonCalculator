@@ -1,6 +1,11 @@
-import os
+from __future__ import annotations
 
-from speed import SpeedComparison
+import os
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from speed import SpeedComparison
+    from damage import DamageMatrix
 
 
 def build_prompt(comp: SpeedComparison) -> str:
@@ -24,11 +29,19 @@ def build_prompt(comp: SpeedComparison) -> str:
             f"  {row.scenario.label}: A={row.speed_a}, B={row.speed_b} ({faster})"
         )
 
-    if comp.overtakes:
+    for matrix in [comp.overtake_a, comp.overtake_b]:
         lines.append("")
-        lines.append("Overtake options for the slower Pokemon:")
-        for o in comp.overtakes:
-            lines.append(f"  - {o.description}")
+        lines.append(f"Overtake matrix: {matrix.pokemon.display_name} trying to outspeed {matrix.opponent.display_name}")
+        header = "Config \\ Target | " + " | ".join(matrix.col_labels).replace("\n", " ")
+        lines.append(f"  {header}")
+        for row_idx, row_label in enumerate(matrix.row_labels):
+            cells = []
+            for cell in matrix.cells[row_idx]:
+                if cell.required_ev is None:
+                    cells.append("X")
+                else:
+                    cells.append(f"{cell.required_ev}EV->{cell.result_speed}")
+            lines.append(f"  {row_label} | " + " | ".join(cells))
 
     lines.extend(
         [
@@ -44,42 +57,91 @@ def build_prompt(comp: SpeedComparison) -> str:
     return "\n".join(lines)
 
 
-async def analyze_with_gemini(comp: SpeedComparison) -> str:
+def build_damage_prompt(matrix: DamageMatrix) -> str:
+    eff_labels = {
+        0.0: "immune (0×)", 0.25: "quarter (0.25×)", 0.5: "not very effective (0.5×)",
+        1.0: "neutral (1×)", 2.0: "super effective (2×)", 4.0: "hyper effective (4×)",
+    }
+    eff_label = eff_labels.get(matrix.effectiveness, f"{matrix.effectiveness}×")
+
+    lines = [
+        "You are a competitive Pokemon analyst. Analyze this damage calculation:",
+        "",
+        f"Attacker: {matrix.attacker.display_name} "
+        f"(Type: {matrix.attacker.type1}/{matrix.attacker.type2 or '-'}, "
+        f"Atk: {matrix.attacker.atk}, SpA: {matrix.attacker.spa})",
+        f"Defender: {matrix.defender.display_name} "
+        f"(Type: {matrix.defender.type1}/{matrix.defender.type2 or '-'}, "
+        f"HP: {matrix.defender.hp}, Def: {matrix.defender.def_}, SpD: {matrix.defender.spd})",
+        f"Move: {matrix.move.name or 'Custom'} | {matrix.move.type_} | "
+        f"{matrix.move.category} | Power {matrix.move.power}",
+        f"STAB: {'Yes (1.5×)' if matrix.stab else 'No'}",
+        f"Type effectiveness: {eff_label}",
+        f"Defender HP (Lv{matrix.level}): {matrix.defender_hps[0]}",
+        "",
+        "Damage Matrix (min–max / %HP):",
+        "  Attacker config \\ Defender config | "
+        + " | ".join(s.label for s in matrix.defender_scenarios),
+    ]
+
+    for row_idx, a_scen in enumerate(matrix.attacker_scenarios):
+        cell_strs = []
+        for col_idx in range(len(matrix.defender_scenarios)):
+            dr = matrix.cells[row_idx][col_idx]
+            cell_strs.append(f"{dr.min_dmg}–{dr.max_dmg} ({dr.min_pct}%–{dr.max_pct}%)")
+        lines.append(f"  {a_scen.label} | " + " | ".join(cell_strs))
+
+    lines.extend([
+        "",
+        "Provide a concise analysis (3-5 sentences) covering:",
+        "1. How threatening this move is (OHKO / 2HKO potential)",
+        "2. What investment the attacker needs to secure a KO",
+        "3. What investment the defender needs to survive",
+        "4. Brief competitive advice for this matchup",
+    ])
+
+    return "\n".join(lines)
+
+
+async def _call_gemini(prompt: str) -> str:
     from google import genai
 
     api_key = os.environ.get("GEMINI_API_KEY", "")
     client = genai.Client(api_key=api_key)
     response = await client.aio.models.generate_content(
         model="gemini-2.5-flash-lite",
-        contents=build_prompt(comp),
+        contents=prompt,
     )
     return response.text or "(No response from Gemini)"
 
 
-async def analyze_with_ollama(comp: SpeedComparison) -> str:
+async def _call_ollama(prompt: str) -> str:
     import ollama
 
     client = ollama.AsyncClient()
     response = await client.chat(
         model="gemma4:e2b",
-        messages=[{"role": "user", "content": build_prompt(comp)}],
+        messages=[{"role": "user", "content": prompt}],
     )
     return response.message.content or "(No response from Ollama)"
 
 
-async def analyze(comp: SpeedComparison, provider: str | None = None) -> str | None:
-    """Run LLM analysis. Returns None if no provider is available."""
+async def analyze(
+    result: SpeedComparison | DamageMatrix,
+    provider: str | None = None,
+) -> str | None:
+    from speed import SpeedComparison
+
+    prompt = build_prompt(result) if isinstance(result, SpeedComparison) else build_damage_prompt(result)
+
     if provider is None:
-        if os.environ.get("GEMINI_API_KEY"):
-            provider = "gemini"
-        else:
-            provider = "ollama"
+        provider = "gemini" if os.environ.get("GEMINI_API_KEY") else "ollama"
 
     if provider == "gemini":
-        return await analyze_with_gemini(comp)
+        return await _call_gemini(prompt)
     elif provider == "ollama":
         try:
-            return await analyze_with_ollama(comp)
+            return await _call_ollama(prompt)
         except Exception:
             return None
     return None
