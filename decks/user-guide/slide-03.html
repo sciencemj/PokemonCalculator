@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class="slide">
+
+  <!-- Background -->
+  <svg style="position:absolute;inset:0;width:720px;height:405px" viewBox="0 0 720 405" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="sf"><rect width="720" height="405"/></clipPath>
+      <linearGradient id="sg3" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#FF6B35"/>
+        <stop offset="50%" stop-color="#FF0080"/>
+        <stop offset="100%" stop-color="#9B00FF"/>
+      </linearGradient>
+      <radialGradient id="glow3" cx="50%" cy="100%" r="50%">
+        <stop offset="0%" stop-color="#FF0080" stop-opacity="0.25"/>
+        <stop offset="100%" stop-color="#FF0080" stop-opacity="0"/>
+      </radialGradient>
+    </defs><g clip-path="url(#sf)">
+    <circle cx="40" cy="22" r="0.9" fill="#fff" opacity="0.4"/>
+    <circle cx="680" cy="40" r="1" fill="#fff" opacity="0.35"/>
+    <circle cx="400" cy="16" r="0.8" fill="#FF0080" opacity="0.3"/>
+    
+    <line x1="360.00" y1="350.00" x2="0.00"   y2="405.00" stroke="#FF0080" stroke-width="0.4" opacity="0.18"/>
+    <line x1="360.00" y1="350.00" x2="720.00" y2="405.00" stroke="#FF0080" stroke-width="0.4" opacity="0.18"/>
+    <line x1="360.00" y1="350.00" x2="180.00" y2="405.00" stroke="#FF0080" stroke-width="0.4" opacity="0.15"/>
+    <line x1="360.00" y1="350.00" x2="540.00" y2="405.00" stroke="#FF0080" stroke-width="0.4" opacity="0.15"/>
+    <rect x="0" y="360" width="720" height="45" fill="url(#glow3)"/>
+    <path d="M 230 405 A 130 60 0 0 1 490 405 Z" fill="url(#sg3)" opacity="0.65"//>
+  </g></svg>
+
+  <!-- Title -->
+  <div style="position:absolute;top:28px;left:52px;font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:6px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">MAIN MENU</div>
+  <div style="position:absolute;top:68px;left:52px;width:616px;height:1px;background:linear-gradient(90deg,#FF6B35,transparent)"></div>
+
+  <!-- Two mode panels -->
+  <div style="position:absolute;top:88px;left:52px;width:290px;height:200px;background:rgba(255,107,53,0.06);border:1px solid rgba(255,107,53,0.4);border-radius:4px;padding:24px 20px">
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:4px;color:#FF6B35;margin-bottom:6px">1 · SPEED</div>
+    <div style="font-size:9px;color:#FF6B35;letter-spacing:2px;text-transform:uppercase;margin-bottom:14px">Comparison Mode</div>
+    <div style="font-size:10px;color:#B8A0CC;line-height:1.85">
+      Compare speed tiers<br>
+      between two Pokemon<br>
+      across 5 scenarios.<br>
+      See overtake conditions<br>
+      at a glance.
+    </div>
+  </div>
+
+  <div style="position:absolute;top:88px;left:378px;width:290px;height:200px;background:rgba(255,0,128,0.06);border:1px solid rgba(255,0,128,0.4);border-radius:4px;padding:24px 20px">
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:4px;color:#FF0080;margin-bottom:6px">2 · DAMAGE</div>
+    <div style="font-size:9px;color:#FF0080;letter-spacing:2px;text-transform:uppercase;margin-bottom:14px">Calculation Mode</div>
+    <div style="font-size:10px;color:#B8A0CC;line-height:1.85">
+      Enter a move + target.<br>
+      Get a full damage matrix<br>
+      across investment tiers<br>
+      with HP% and<br>
+      critical hit values.
+    </div>
+  </div>
+
+  <!-- Bottom note -->
+  <div style="position:absolute;bottom:30px;left:52px;right:52px;display:flex;align-items:center;gap:24px">
+    <div style="font-size:9px;color:#9B00FF;letter-spacing:2px">
+      <span style="color:#FF0080">EN</span> / <span style="color:#9B00FF">한국어</span> input supported
+    </div>
+    <div style="flex:1;height:1px;background:rgba(155,0,255,0.2)"></div>
+    <div style="font-size:9px;color:#B8A0CC;letter-spacing:1px">typo correction built-in</div>
+  </div>
+
+</div>
+</body>
+</html>

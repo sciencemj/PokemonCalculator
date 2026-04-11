@@ -49,12 +49,24 @@ class SpeedRow:
 
 
 @dataclasses.dataclass
-class OvertakeInfo:
-    description: str
-    pokemon_name: str
+class OvertakeCell:
+    """One cell in the overtake matrix: min EV to outspeed a target, or None if impossible."""
     required_ev: int | None
-    required_nature: str
-    required_scarf: bool
+    result_speed: int | None
+
+
+@dataclasses.dataclass
+class OvertakeMatrix:
+    """Matrix showing how pokemon can outspeed opponent at various configurations."""
+    pokemon: Pokemon
+    opponent: Pokemon
+    # row labels = attacker configs (nature + scarf combos)
+    row_labels: list[str]
+    # col labels = opponent target speed states
+    col_labels: list[str]
+    col_speeds: list[int]  # actual speed values for each target column
+    # cells[row][col] = OvertakeCell
+    cells: list[list[OvertakeCell]]
 
 
 @dataclasses.dataclass
@@ -63,7 +75,8 @@ class SpeedComparison:
     pokemon_b: Pokemon
     level: int
     rows: list[SpeedRow]
-    overtakes: list[OvertakeInfo]
+    overtake_a: OvertakeMatrix  # How A can outspeed B
+    overtake_b: OvertakeMatrix  # How B can outspeed A
 
 
 def calc_speed(base: int, iv: int = 31, ev: int = 252, nature: float = 1.1,
@@ -87,31 +100,53 @@ def find_min_ev_to_outspeed(base: int, target_speed: int, nature: float,
     return None
 
 
-def generate_overtake_analysis(slower: Pokemon, faster: Pokemon,
-                               faster_max_speed: int, level: int) -> list[OvertakeInfo]:
-    """Figure out what the slower Pokemon needs to outspeed the faster one at max speed."""
-    results: list[OvertakeInfo] = []
+ATTACKER_CONFIGS = [
+    ("+Spe", 1.1, False),
+    ("Neutral", 1.0, False),
+    ("+Spe + Scarf", 1.1, True),
+    ("Neutral + Scarf", 1.0, True),
+]
 
-    configs = [
-        ("+Spe", 1.1, False),
-        ("+Spe + Scarf", 1.1, True),
-        ("Neutral", 1.0, False),
-        ("Neutral + Scarf", 1.0, True),
-    ]
+TARGET_SCENARIOS = [
+    ("No Invest", 31, 0, 1.0, False),
+    ("Max Speed", 31, 252, 1.1, False),
+    ("Max + Scarf", 31, 252, 1.1, True),
+]
 
-    for label, nature, scarf in configs:
-        ev = find_min_ev_to_outspeed(slower.spe, faster_max_speed, nature, scarf, level)
-        if ev is not None:
-            speed = calc_speed(slower.spe, iv=31, ev=ev, nature=nature, scarf=scarf, level=level)
-            results.append(OvertakeInfo(
-                description=f"{slower.display_name} ({label}, {ev}EV) -> {speed} speed",
-                pokemon_name=slower.display_name,
-                required_ev=ev,
-                required_nature=label,
-                required_scarf=scarf,
-            ))
 
-    return results
+def generate_overtake_matrix(pokemon: Pokemon, opponent: Pokemon,
+                             level: int) -> OvertakeMatrix:
+    """Build a matrix: rows=pokemon's configs, cols=opponent's target speed states."""
+    col_labels = []
+    col_speeds = []
+    for label, iv, ev, nature, scarf in TARGET_SCENARIOS:
+        spd = calc_speed(opponent.spe, iv=iv, ev=ev, nature=nature, scarf=scarf, level=level)
+        col_labels.append(f"{label}\n({spd})")
+        col_speeds.append(spd)
+
+    row_labels = [label for label, _, _ in ATTACKER_CONFIGS]
+    cells: list[list[OvertakeCell]] = []
+
+    for _, nature, scarf in ATTACKER_CONFIGS:
+        row: list[OvertakeCell] = []
+        for target_speed in col_speeds:
+            ev = find_min_ev_to_outspeed(pokemon.spe, target_speed, nature, scarf, level)
+            if ev is not None:
+                result_speed = calc_speed(pokemon.spe, iv=31, ev=ev, nature=nature,
+                                          scarf=scarf, level=level)
+                row.append(OvertakeCell(required_ev=ev, result_speed=result_speed))
+            else:
+                row.append(OvertakeCell(required_ev=None, result_speed=None))
+        cells.append(row)
+
+    return OvertakeMatrix(
+        pokemon=pokemon,
+        opponent=opponent,
+        row_labels=row_labels,
+        col_labels=col_labels,
+        col_speeds=col_speeds,
+        cells=cells,
+    )
 
 
 def compare(pokemon_a: Pokemon, pokemon_b: Pokemon, level: int = 50) -> SpeedComparison:
@@ -121,20 +156,14 @@ def compare(pokemon_a: Pokemon, pokemon_b: Pokemon, level: int = 50) -> SpeedCom
         speed_b = scenario.calc(pokemon_b.spe, level)
         rows.append(SpeedRow(scenario=scenario, speed_a=speed_a, speed_b=speed_b))
 
-    # Max speed (no scarf) for overtake analysis
-    max_a = calc_speed(pokemon_a.spe, iv=31, ev=252, nature=1.1, level=level)
-    max_b = calc_speed(pokemon_b.spe, iv=31, ev=252, nature=1.1, level=level)
-
-    overtakes: list[OvertakeInfo] = []
-    if max_a > max_b:
-        overtakes = generate_overtake_analysis(pokemon_b, pokemon_a, max_a, level)
-    elif max_b > max_a:
-        overtakes = generate_overtake_analysis(pokemon_a, pokemon_b, max_b, level)
+    overtake_a = generate_overtake_matrix(pokemon_a, pokemon_b, level)
+    overtake_b = generate_overtake_matrix(pokemon_b, pokemon_a, level)
 
     return SpeedComparison(
         pokemon_a=pokemon_a,
         pokemon_b=pokemon_b,
         level=level,
         rows=rows,
-        overtakes=overtakes,
+        overtake_a=overtake_a,
+        overtake_b=overtake_b,
     )

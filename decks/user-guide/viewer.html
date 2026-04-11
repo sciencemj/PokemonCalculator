@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slide Viewer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #111;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    .viewer-container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Navigation bar */
+    .nav-bar {
+      height: 48px;
+      background: #1a1a1a;
+      border-bottom: 1px solid #333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+
+    .nav-bar button {
+      background: #333;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 16px;
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .nav-bar button:hover {
+      background: #555;
+    }
+
+    .nav-bar button:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+
+    .slide-counter {
+      color: #aaa;
+      font-size: 14px;
+      font-weight: 500;
+      min-width: 60px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-fullscreen {
+      position: absolute;
+      right: 16px;
+      background: transparent !important;
+      font-size: 18px;
+      padding: 6px 10px !important;
+    }
+
+    /* Slide viewport */
+    .slide-viewport {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .slide-scaler {
+      width: 720pt;
+      height: 405pt;
+      position: relative;
+      transform-origin: center center;
+    }
+
+    /* Slide frames (iframes) */
+    .slide-frame {
+      position: absolute;
+      inset: 0;
+      width: 720pt;
+      height: 405pt;
+      border: none;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .slide-frame.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="viewer-container">
+    <!-- Navigation -->
+    <div class="nav-bar">
+      <button id="btn-prev" title="Previous (\u2190)">Prev</button>
+      <span class="slide-counter" id="counter">1 / 8</span>
+      <button id="btn-next" title="Next (\u2192)">Next</button>
+      <button class="btn-fullscreen" id="btn-fs" title="Fullscreen (F)">&#x26F6;</button>
+    </div>
+
+    <!-- Slide viewport -->
+    <div class="slide-viewport" id="viewport">
+      <div class="slide-scaler" id="scaler">
+        <iframe class="slide-frame active" data-slide="1" srcdoc="<!DOCTYPE html>
+<html lang=&quot;en&quot;>
+<head>
+<base href=&quot;./&quot;>
+<script>
+(() => {
+  const slideFile = &quot;slide-01.html&quot;;
+  const localAssetPrefix = &quot;./assets/&quot;;
+  const absolutePathRe = /^(file:\/\/|\/Users\/|\/home\/|\/var\/|\/tmp\/|\/private\/|\/Volumes\/|[A-Za-z]:[\\/]|\\\\)/i;
+  const schemeRe = /^[a-z][a-z0-9+\-.]*:/i;
+  const prefix = '[slides-grab:image]';
+
+  function describeElement(element) {
+    if (!element || element.nodeType !== Node.ELEMENT_NODE) return '';
+    if (element === document.body) return 'body';
+
+    const parts = [];
+    let current = element;
+    while (current &amp;&amp; current.nodeType === Node.ELEMENT_NODE &amp;&amp; current !== document.body) {
+      let part = current.tagName.toLowerCase();
+      if (current.id) {
+        part += '#' + current.id;
+        parts.unshift(part);
+        break;
+      }
+      if (current.classList.length > 0) {
+        part += '.' + Array.from(current.classList).slice(0, 2).join('.');
+      }
+      parts.unshift(part);
+      current = current.parentElement;
+    }
+    return 'body > ' + parts.join(' > ');
+  }
+
+  function warn(message, detail) {
+    console.warn(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function fail(message, detail) {
+    console.error(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function validateAssetSource(kind, source, { allowEmpty = true, onNoncanonical = 'warn' } = {}) {
+    const value = (source || '').trim();
+    if (!value) {
+      return allowEmpty;
+    }
+    if (value.startsWith('data:')) {
+      return true;
+    }
+    if (value.startsWith('https://')) {
+      fail('remote ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (value.startsWith('http://')) {
+      fail('remote http:// ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (absolutePathRe.test(value) || value.startsWith('/')) {
+      fail('non-portable ' + kind + ' path is unsupported', { src: value });
+      return false;
+    }
+    if (schemeRe.test(value)) {
+      fail('unsupported ' + kind + ' URL scheme in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (!value.startsWith(localAssetPrefix)) {
+      const report = onNoncanonical === 'fail' ? fail : warn;
+      report('noncanonical local ' + kind + ' path should use ./assets/<file>', { src: value });
+    }
+    return true;
+  }
+
+  function getVideoSources(video) {
+    const sources = [];
+    const directSrc = (video.getAttribute('src') || '').trim();
+    if (directSrc) {
+      sources.push(directSrc);
+    }
+    for (const source of video.querySelectorAll('source[src]')) {
+      const src = (source.getAttribute('src') || '').trim();
+      if (src) {
+        sources.push(src);
+      }
+    }
+    return sources;
+  }
+
+  window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLImageElement) {
+      const src = (target.getAttribute('src') || target.currentSrc || '').trim();
+      if (!src || src.startsWith('data:')) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local asset', { src });
+        return;
+      }
+      fail('image failed to load', { src });
+      return;
+    }
+
+    if (target instanceof HTMLVideoElement) {
+      const sources = getVideoSources(target);
+      if (sources.some((src) => src.startsWith(localAssetPrefix))) {
+        fail('missing local video asset', { sources });
+        return;
+      }
+      fail('video failed to load', { sources });
+      return;
+    }
+
+    if (target instanceof HTMLSourceElement &amp;&amp; target.parentElement instanceof HTMLVideoElement) {
+      const src = (target.getAttribute('src') || '').trim();
+      if (!src) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local video asset', { src });
+        return;
+      }
+      fail('video source failed to load', { src });
+    }
+  }, true);
+
+  window.addEventListener('DOMContentLoaded', () => {
+    for (const image of document.querySelectorAll('img[src]')) {
+      const src = (image.getAttribute('src') || '').trim();
+      validateAssetSource('image', src);
+    }
+
+    for (const video of document.querySelectorAll('video')) {
+      for (const src of getVideoSources(video)) {
+        validateAssetSource('video', src);
+      }
+
+      const poster = (video.getAttribute('poster') || '').trim();
+      if (poster) {
+        validateAssetSource('image', poster);
+      }
+    }
+
+    for (const element of document.body.querySelectorAll('*')) {
+      if (element === document.body) continue;
+      const backgroundImage = window.getComputedStyle(element).backgroundImage;
+      if (!backgroundImage || backgroundImage === 'none' || !backgroundImage.includes('url(')) continue;
+      fail('non-body background-image is not supported for slide content', {
+        element: describeElement(element),
+        backgroundImage,
+      });
+    }
+  });
+})();
+</script>
+<meta charset=&quot;UTF-8&quot;>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Space+Mono:wght@400;700&amp;display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class=&quot;slide&quot;>
+
+  <!-- Stars -->
+  <svg style=&quot;position:absolute;inset:0;width:720px;height:405px&quot; viewBox=&quot;0 0 720 405&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;><defs><clipPath id=&quot;sf&quot;><rect width=&quot;720&quot; height=&quot;405&quot;/></clipPath>
+      <linearGradient id=&quot;sg1&quot; x1=&quot;0%&quot; y1=&quot;0%&quot; x2=&quot;100%&quot; y2=&quot;0%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF6B35&quot;/>
+        <stop offset=&quot;50%&quot; stop-color=&quot;#FF0080&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#9B00FF&quot;/>
+      </linearGradient>
+      <radialGradient id=&quot;glow1&quot; cx=&quot;50%&quot; cy=&quot;100%&quot; r=&quot;55%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0.5&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0&quot;/>
+      </radialGradient>
+    </defs><g clip-path=&quot;url(#sf)&quot;>
+    <circle cx=&quot;45&quot; cy=&quot;28&quot; r=&quot;1.2&quot; fill=&quot;#fff&quot; opacity=&quot;0.6&quot;/>
+    <circle cx=&quot;130&quot; cy=&quot;52&quot; r=&quot;0.8&quot; fill=&quot;#fff&quot; opacity=&quot;0.4&quot;/>
+    <circle cx=&quot;210&quot; cy=&quot;18&quot; r=&quot;1&quot; fill=&quot;#fff&quot; opacity=&quot;0.7&quot;/>
+    <circle cx=&quot;330&quot; cy=&quot;42&quot; r=&quot;1.4&quot; fill=&quot;#fff&quot; opacity=&quot;0.45&quot;/>
+    <circle cx=&quot;455&quot; cy=&quot;22&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.55&quot;/>
+    <circle cx=&quot;585&quot; cy=&quot;58&quot; r=&quot;1.2&quot; fill=&quot;#fff&quot; opacity=&quot;0.35&quot;/>
+    <circle cx=&quot;668&quot; cy=&quot;33&quot; r=&quot;1&quot; fill=&quot;#fff&quot; opacity=&quot;0.5&quot;/>
+    <circle cx=&quot;88&quot; cy=&quot;78&quot; r=&quot;0.8&quot; fill=&quot;#FF6B35&quot; opacity=&quot;0.5&quot;/>
+    <circle cx=&quot;545&quot; cy=&quot;72&quot; r=&quot;0.9&quot; fill=&quot;#FF0080&quot; opacity=&quot;0.45&quot;/>
+    <circle cx=&quot;175&quot; cy=&quot;95&quot; r=&quot;0.7&quot; fill=&quot;#fff&quot; opacity=&quot;0.3&quot;/>
+    <circle cx=&quot;400&quot; cy=&quot;14&quot; r=&quot;1.1&quot; fill=&quot;#fff&quot; opacity=&quot;0.5&quot;/>
+    <circle cx=&quot;620&quot; cy=&quot;88&quot; r=&quot;0.8&quot; fill=&quot;#9B00FF&quot; opacity=&quot;0.5&quot;/>
+    <circle cx=&quot;30&quot; cy=&quot;62&quot; r=&quot;1&quot; fill=&quot;#fff&quot; opacity=&quot;0.4&quot;/>
+    <circle cx=&quot;690&quot; cy=&quot;70&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.35&quot;/>
+    <circle cx=&quot;260&quot; cy=&quot;38&quot; r=&quot;0.8&quot; fill=&quot;#FF0080&quot; opacity=&quot;0.35&quot;/>
+
+    <!-- Perspective grid lines converging to horizon -->
+    <line x1=&quot;360.00&quot; y1=&quot;295.00&quot; x2=&quot;0.00&quot; y2=&quot;389.29&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.28&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;295.00&quot; x2=&quot;80.00&quot;  y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.28&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;295.00&quot; x2=&quot;190.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.28&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;295.00&quot; x2=&quot;300.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.28&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;295.00&quot; x2=&quot;420.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.28&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;295.00&quot; x2=&quot;530.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.28&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;295.00&quot; x2=&quot;640.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.28&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;295.00&quot; x2=&quot;720.00&quot; y2=&quot;389.29&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.28&quot;/>
+    <!-- Horizontal scanlines -->
+    <line x1=&quot;0.00&quot; y1=&quot;355.00&quot; x2=&quot;720.00&quot; y2=&quot;355.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.5&quot; opacity=&quot;0.2&quot;/>
+    <line x1=&quot;0.00&quot; y1=&quot;375.00&quot; x2=&quot;720.00&quot; y2=&quot;375.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.5&quot; opacity=&quot;0.14&quot;/>
+    <line x1=&quot;0.00&quot; y1=&quot;392.00&quot; x2=&quot;720.00&quot; y2=&quot;392.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.5&quot; opacity=&quot;0.1&quot;/>
+
+    <!-- Sunset semicircle -->
+    
+    <rect x=&quot;0&quot; y=&quot;280&quot; width=&quot;720&quot; height=&quot;125&quot; fill=&quot;url(#glow1)&quot;/>
+    <path d=&quot;M 140 405 A 220 112 0 0 1 580 405 Z&quot; fill=&quot;url(#sg1)&quot; opacity=&quot;0.88&quot;//>
+  </g></svg>
+
+  <!-- Main content -->
+  <div style=&quot;position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:80px&quot;>
+    <div style=&quot;font-family:'Bebas Neue',sans-serif;font-size:70px;letter-spacing:8px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:0.95;text-align:center&quot;>POKEMON<br>CALCULATOR</div>
+    <div style=&quot;margin-top:18px;font-family:'Space Mono',monospace;font-size:11px;color:#FFB8D0;letter-spacing:4px;text-transform:uppercase;text-align:center&quot;>Speed &amp;amp; Damage · Competitive Play</div>
+    <!-- Decorative divider -->
+    <div style=&quot;margin-top:14px;width:180px;height:1px;background:linear-gradient(90deg,transparent,#FF0080,transparent)&quot;></div>
+  </div>
+
+  <!-- Bottom label -->
+  <div style=&quot;position:absolute;bottom:18px;left:0;right:0;text-align:center;font-family:'Space Mono',monospace;font-size:9px;color:#9B00FF;letter-spacing:3px;opacity:0.8&quot;>uv run python main.py</div>
+
+</div>
+</body>
+</html>
+" sandbox="allow-same-origin"></iframe>
+        <iframe class="slide-frame" data-slide="2" srcdoc="<!DOCTYPE html>
+<html lang=&quot;en&quot;>
+<head>
+<base href=&quot;./&quot;>
+<script>
+(() => {
+  const slideFile = &quot;slide-02.html&quot;;
+  const localAssetPrefix = &quot;./assets/&quot;;
+  const absolutePathRe = /^(file:\/\/|\/Users\/|\/home\/|\/var\/|\/tmp\/|\/private\/|\/Volumes\/|[A-Za-z]:[\\/]|\\\\)/i;
+  const schemeRe = /^[a-z][a-z0-9+\-.]*:/i;
+  const prefix = '[slides-grab:image]';
+
+  function describeElement(element) {
+    if (!element || element.nodeType !== Node.ELEMENT_NODE) return '';
+    if (element === document.body) return 'body';
+
+    const parts = [];
+    let current = element;
+    while (current &amp;&amp; current.nodeType === Node.ELEMENT_NODE &amp;&amp; current !== document.body) {
+      let part = current.tagName.toLowerCase();
+      if (current.id) {
+        part += '#' + current.id;
+        parts.unshift(part);
+        break;
+      }
+      if (current.classList.length > 0) {
+        part += '.' + Array.from(current.classList).slice(0, 2).join('.');
+      }
+      parts.unshift(part);
+      current = current.parentElement;
+    }
+    return 'body > ' + parts.join(' > ');
+  }
+
+  function warn(message, detail) {
+    console.warn(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function fail(message, detail) {
+    console.error(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function validateAssetSource(kind, source, { allowEmpty = true, onNoncanonical = 'warn' } = {}) {
+    const value = (source || '').trim();
+    if (!value) {
+      return allowEmpty;
+    }
+    if (value.startsWith('data:')) {
+      return true;
+    }
+    if (value.startsWith('https://')) {
+      fail('remote ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (value.startsWith('http://')) {
+      fail('remote http:// ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (absolutePathRe.test(value) || value.startsWith('/')) {
+      fail('non-portable ' + kind + ' path is unsupported', { src: value });
+      return false;
+    }
+    if (schemeRe.test(value)) {
+      fail('unsupported ' + kind + ' URL scheme in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (!value.startsWith(localAssetPrefix)) {
+      const report = onNoncanonical === 'fail' ? fail : warn;
+      report('noncanonical local ' + kind + ' path should use ./assets/<file>', { src: value });
+    }
+    return true;
+  }
+
+  function getVideoSources(video) {
+    const sources = [];
+    const directSrc = (video.getAttribute('src') || '').trim();
+    if (directSrc) {
+      sources.push(directSrc);
+    }
+    for (const source of video.querySelectorAll('source[src]')) {
+      const src = (source.getAttribute('src') || '').trim();
+      if (src) {
+        sources.push(src);
+      }
+    }
+    return sources;
+  }
+
+  window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLImageElement) {
+      const src = (target.getAttribute('src') || target.currentSrc || '').trim();
+      if (!src || src.startsWith('data:')) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local asset', { src });
+        return;
+      }
+      fail('image failed to load', { src });
+      return;
+    }
+
+    if (target instanceof HTMLVideoElement) {
+      const sources = getVideoSources(target);
+      if (sources.some((src) => src.startsWith(localAssetPrefix))) {
+        fail('missing local video asset', { sources });
+        return;
+      }
+      fail('video failed to load', { sources });
+      return;
+    }
+
+    if (target instanceof HTMLSourceElement &amp;&amp; target.parentElement instanceof HTMLVideoElement) {
+      const src = (target.getAttribute('src') || '').trim();
+      if (!src) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local video asset', { src });
+        return;
+      }
+      fail('video source failed to load', { src });
+    }
+  }, true);
+
+  window.addEventListener('DOMContentLoaded', () => {
+    for (const image of document.querySelectorAll('img[src]')) {
+      const src = (image.getAttribute('src') || '').trim();
+      validateAssetSource('image', src);
+    }
+
+    for (const video of document.querySelectorAll('video')) {
+      for (const src of getVideoSources(video)) {
+        validateAssetSource('video', src);
+      }
+
+      const poster = (video.getAttribute('poster') || '').trim();
+      if (poster) {
+        validateAssetSource('image', poster);
+      }
+    }
+
+    for (const element of document.body.querySelectorAll('*')) {
+      if (element === document.body) continue;
+      const backgroundImage = window.getComputedStyle(element).backgroundImage;
+      if (!backgroundImage || backgroundImage === 'none' || !backgroundImage.includes('url(')) continue;
+      fail('non-body background-image is not supported for slide content', {
+        element: describeElement(element),
+        backgroundImage,
+      });
+    }
+  });
+})();
+</script>
+<meta charset=&quot;UTF-8&quot;>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Space+Mono:wght@400;700&amp;display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class=&quot;slide&quot;>
+
+  <!-- Background: stars + mini sunset -->
+  <svg style=&quot;position:absolute;inset:0;width:720px;height:405px&quot; viewBox=&quot;0 0 720 405&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;><defs><clipPath id=&quot;sf&quot;><rect width=&quot;720&quot; height=&quot;405&quot;/></clipPath>
+      <linearGradient id=&quot;sg2&quot; x1=&quot;0%&quot; y1=&quot;0%&quot; x2=&quot;100%&quot; y2=&quot;0%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF6B35&quot;/>
+        <stop offset=&quot;50%&quot; stop-color=&quot;#FF0080&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#9B00FF&quot;/>
+      </linearGradient>
+      <radialGradient id=&quot;glow2&quot; cx=&quot;50%&quot; cy=&quot;100%&quot; r=&quot;50%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0.3&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0&quot;/>
+      </radialGradient>
+    </defs><g clip-path=&quot;url(#sf)&quot;>
+    <circle cx=&quot;55&quot; cy=&quot;24&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.4&quot;/>
+    <circle cx=&quot;300&quot; cy=&quot;18&quot; r=&quot;0.8&quot; fill=&quot;#fff&quot; opacity=&quot;0.35&quot;/>
+    <circle cx=&quot;600&quot; cy=&quot;30&quot; r=&quot;1&quot; fill=&quot;#fff&quot; opacity=&quot;0.4&quot;/>
+    <circle cx=&quot;680&quot; cy=&quot;60&quot; r=&quot;0.7&quot; fill=&quot;#FF0080&quot; opacity=&quot;0.35&quot;/>
+    
+    <line x1=&quot;360.00&quot; y1=&quot;340.00&quot; x2=&quot;0.00&quot;   y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.5&quot; opacity=&quot;0.2&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;340.00&quot; x2=&quot;180.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.5&quot; opacity=&quot;0.2&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;340.00&quot; x2=&quot;540.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.5&quot; opacity=&quot;0.2&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;340.00&quot; x2=&quot;720.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.5&quot; opacity=&quot;0.2&quot;/>
+    <line x1=&quot;0.00&quot; y1=&quot;390.00&quot; x2=&quot;720.00&quot; y2=&quot;390.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.15&quot;/>
+    <rect x=&quot;0&quot; y=&quot;350&quot; width=&quot;720&quot; height=&quot;55&quot; fill=&quot;url(#glow2)&quot;/>
+    <path d=&quot;M 210 405 A 150 68 0 0 1 510 405 Z&quot; fill=&quot;url(#sg2)&quot; opacity=&quot;0.7&quot;//>
+  </g></svg>
+
+  <!-- Title -->
+  <div style=&quot;position:absolute;top:28px;left:52px;font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:6px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text&quot;>GETTING STARTED</div>
+  <div style=&quot;position:absolute;top:68px;left:52px;width:616px;height:1px;background:linear-gradient(90deg,#FF6B35,transparent)&quot;></div>
+
+  <!-- Left column: prerequisites -->
+  <div style=&quot;position:absolute;top:90px;left:52px;width:260px&quot;>
+    <div style=&quot;font-size:9px;color:#FF6B35;letter-spacing:3px;text-transform:uppercase;margin-bottom:10px&quot;>Prerequisites</div>
+    <div style=&quot;font-size:11px;color:#B8A0CC;line-height:1.9&quot;>
+      <span style=&quot;color:#FF0080&quot;>▸</span> Python 3.14+<br>
+      <span style=&quot;color:#FF0080&quot;>▸</span> uv (package manager)<br>
+      <span style=&quot;color:#FF0080&quot;>▸</span> Ollama <span style=&quot;color:#B8A0CC;font-size:9px&quot;>(optional, for AI)</span>
+    </div>
+
+    <div style=&quot;font-size:9px;color:#FF6B35;letter-spacing:3px;text-transform:uppercase;margin-top:22px;margin-bottom:10px&quot;>Optional Flags</div>
+    <div style=&quot;font-size:10px;color:#B8A0CC;line-height:1.9&quot;>
+      <span style=&quot;color:#9B00FF&quot;>--level</span> 100<br>
+      <span style=&quot;color:#9B00FF&quot;>--llm</span> ollama<br>
+      <span style=&quot;color:#9B00FF&quot;>--llm</span> none<br>
+      <span style=&quot;color:#9B00FF&quot;>--scrape</span>
+    </div>
+  </div>
+
+  <!-- Right column: commands -->
+  <div style=&quot;position:absolute;top:90px;left:340px;width:330px&quot;>
+    <div style=&quot;font-size:9px;color:#FF6B35;letter-spacing:3px;text-transform:uppercase;margin-bottom:10px&quot;>Install &amp;amp; Run</div>
+
+    <div style=&quot;background:rgba(255,0,128,0.08);border-left:2px solid #FF6B35;padding:8px 12px;margin-bottom:8px;font-size:10px;color:#FF6B35;border-radius:0 2px 2px 0&quot;>
+      <span style=&quot;color:#B8A0CC;font-size:9px&quot;># install dependencies</span><br>
+      $ uv sync
+    </div>
+
+    <div style=&quot;background:rgba(255,0,128,0.08);border-left:2px solid #FF0080;padding:8px 12px;margin-bottom:8px;font-size:10px;color:#FF6B35;border-radius:0 2px 2px 0&quot;>
+      <span style=&quot;color:#B8A0CC;font-size:9px&quot;># launch the calculator</span><br>
+      $ uv run python main.py
+    </div>
+
+    <div style=&quot;background:rgba(155,0,255,0.08);border-left:2px solid #9B00FF;padding:8px 12px;font-size:10px;color:#B8A0CC;border-radius:0 2px 2px 0&quot;>
+      <span style=&quot;color:#B8A0CC;font-size:9px&quot;># re-scrape Pokemon data</span><br>
+      <span style=&quot;color:#9B00FF&quot;>$ uv run python main.py --scrape</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
+" sandbox="allow-same-origin"></iframe>
+        <iframe class="slide-frame" data-slide="3" srcdoc="<!DOCTYPE html>
+<html lang=&quot;en&quot;>
+<head>
+<base href=&quot;./&quot;>
+<script>
+(() => {
+  const slideFile = &quot;slide-03.html&quot;;
+  const localAssetPrefix = &quot;./assets/&quot;;
+  const absolutePathRe = /^(file:\/\/|\/Users\/|\/home\/|\/var\/|\/tmp\/|\/private\/|\/Volumes\/|[A-Za-z]:[\\/]|\\\\)/i;
+  const schemeRe = /^[a-z][a-z0-9+\-.]*:/i;
+  const prefix = '[slides-grab:image]';
+
+  function describeElement(element) {
+    if (!element || element.nodeType !== Node.ELEMENT_NODE) return '';
+    if (element === document.body) return 'body';
+
+    const parts = [];
+    let current = element;
+    while (current &amp;&amp; current.nodeType === Node.ELEMENT_NODE &amp;&amp; current !== document.body) {
+      let part = current.tagName.toLowerCase();
+      if (current.id) {
+        part += '#' + current.id;
+        parts.unshift(part);
+        break;
+      }
+      if (current.classList.length > 0) {
+        part += '.' + Array.from(current.classList).slice(0, 2).join('.');
+      }
+      parts.unshift(part);
+      current = current.parentElement;
+    }
+    return 'body > ' + parts.join(' > ');
+  }
+
+  function warn(message, detail) {
+    console.warn(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function fail(message, detail) {
+    console.error(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function validateAssetSource(kind, source, { allowEmpty = true, onNoncanonical = 'warn' } = {}) {
+    const value = (source || '').trim();
+    if (!value) {
+      return allowEmpty;
+    }
+    if (value.startsWith('data:')) {
+      return true;
+    }
+    if (value.startsWith('https://')) {
+      fail('remote ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (value.startsWith('http://')) {
+      fail('remote http:// ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (absolutePathRe.test(value) || value.startsWith('/')) {
+      fail('non-portable ' + kind + ' path is unsupported', { src: value });
+      return false;
+    }
+    if (schemeRe.test(value)) {
+      fail('unsupported ' + kind + ' URL scheme in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (!value.startsWith(localAssetPrefix)) {
+      const report = onNoncanonical === 'fail' ? fail : warn;
+      report('noncanonical local ' + kind + ' path should use ./assets/<file>', { src: value });
+    }
+    return true;
+  }
+
+  function getVideoSources(video) {
+    const sources = [];
+    const directSrc = (video.getAttribute('src') || '').trim();
+    if (directSrc) {
+      sources.push(directSrc);
+    }
+    for (const source of video.querySelectorAll('source[src]')) {
+      const src = (source.getAttribute('src') || '').trim();
+      if (src) {
+        sources.push(src);
+      }
+    }
+    return sources;
+  }
+
+  window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLImageElement) {
+      const src = (target.getAttribute('src') || target.currentSrc || '').trim();
+      if (!src || src.startsWith('data:')) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local asset', { src });
+        return;
+      }
+      fail('image failed to load', { src });
+      return;
+    }
+
+    if (target instanceof HTMLVideoElement) {
+      const sources = getVideoSources(target);
+      if (sources.some((src) => src.startsWith(localAssetPrefix))) {
+        fail('missing local video asset', { sources });
+        return;
+      }
+      fail('video failed to load', { sources });
+      return;
+    }
+
+    if (target instanceof HTMLSourceElement &amp;&amp; target.parentElement instanceof HTMLVideoElement) {
+      const src = (target.getAttribute('src') || '').trim();
+      if (!src) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local video asset', { src });
+        return;
+      }
+      fail('video source failed to load', { src });
+    }
+  }, true);
+
+  window.addEventListener('DOMContentLoaded', () => {
+    for (const image of document.querySelectorAll('img[src]')) {
+      const src = (image.getAttribute('src') || '').trim();
+      validateAssetSource('image', src);
+    }
+
+    for (const video of document.querySelectorAll('video')) {
+      for (const src of getVideoSources(video)) {
+        validateAssetSource('video', src);
+      }
+
+      const poster = (video.getAttribute('poster') || '').trim();
+      if (poster) {
+        validateAssetSource('image', poster);
+      }
+    }
+
+    for (const element of document.body.querySelectorAll('*')) {
+      if (element === document.body) continue;
+      const backgroundImage = window.getComputedStyle(element).backgroundImage;
+      if (!backgroundImage || backgroundImage === 'none' || !backgroundImage.includes('url(')) continue;
+      fail('non-body background-image is not supported for slide content', {
+        element: describeElement(element),
+        backgroundImage,
+      });
+    }
+  });
+})();
+</script>
+<meta charset=&quot;UTF-8&quot;>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Space+Mono:wght@400;700&amp;display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class=&quot;slide&quot;>
+
+  <!-- Background -->
+  <svg style=&quot;position:absolute;inset:0;width:720px;height:405px&quot; viewBox=&quot;0 0 720 405&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;><defs><clipPath id=&quot;sf&quot;><rect width=&quot;720&quot; height=&quot;405&quot;/></clipPath>
+      <linearGradient id=&quot;sg3&quot; x1=&quot;0%&quot; y1=&quot;0%&quot; x2=&quot;100%&quot; y2=&quot;0%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF6B35&quot;/>
+        <stop offset=&quot;50%&quot; stop-color=&quot;#FF0080&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#9B00FF&quot;/>
+      </linearGradient>
+      <radialGradient id=&quot;glow3&quot; cx=&quot;50%&quot; cy=&quot;100%&quot; r=&quot;50%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0.25&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0&quot;/>
+      </radialGradient>
+    </defs><g clip-path=&quot;url(#sf)&quot;>
+    <circle cx=&quot;40&quot; cy=&quot;22&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.4&quot;/>
+    <circle cx=&quot;680&quot; cy=&quot;40&quot; r=&quot;1&quot; fill=&quot;#fff&quot; opacity=&quot;0.35&quot;/>
+    <circle cx=&quot;400&quot; cy=&quot;16&quot; r=&quot;0.8&quot; fill=&quot;#FF0080&quot; opacity=&quot;0.3&quot;/>
+    
+    <line x1=&quot;360.00&quot; y1=&quot;350.00&quot; x2=&quot;0.00&quot;   y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.18&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;350.00&quot; x2=&quot;720.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.18&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;350.00&quot; x2=&quot;180.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.15&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;350.00&quot; x2=&quot;540.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.15&quot;/>
+    <rect x=&quot;0&quot; y=&quot;360&quot; width=&quot;720&quot; height=&quot;45&quot; fill=&quot;url(#glow3)&quot;/>
+    <path d=&quot;M 230 405 A 130 60 0 0 1 490 405 Z&quot; fill=&quot;url(#sg3)&quot; opacity=&quot;0.65&quot;//>
+  </g></svg>
+
+  <!-- Title -->
+  <div style=&quot;position:absolute;top:28px;left:52px;font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:6px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text&quot;>MAIN MENU</div>
+  <div style=&quot;position:absolute;top:68px;left:52px;width:616px;height:1px;background:linear-gradient(90deg,#FF6B35,transparent)&quot;></div>
+
+  <!-- Two mode panels -->
+  <div style=&quot;position:absolute;top:88px;left:52px;width:290px;height:200px;background:rgba(255,107,53,0.06);border:1px solid rgba(255,107,53,0.4);border-radius:4px;padding:24px 20px&quot;>
+    <div style=&quot;font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:4px;color:#FF6B35;margin-bottom:6px&quot;>1 · SPEED</div>
+    <div style=&quot;font-size:9px;color:#FF6B35;letter-spacing:2px;text-transform:uppercase;margin-bottom:14px&quot;>Comparison Mode</div>
+    <div style=&quot;font-size:10px;color:#B8A0CC;line-height:1.85&quot;>
+      Compare speed tiers<br>
+      between two Pokemon<br>
+      across 5 scenarios.<br>
+      See overtake conditions<br>
+      at a glance.
+    </div>
+  </div>
+
+  <div style=&quot;position:absolute;top:88px;left:378px;width:290px;height:200px;background:rgba(255,0,128,0.06);border:1px solid rgba(255,0,128,0.4);border-radius:4px;padding:24px 20px&quot;>
+    <div style=&quot;font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:4px;color:#FF0080;margin-bottom:6px&quot;>2 · DAMAGE</div>
+    <div style=&quot;font-size:9px;color:#FF0080;letter-spacing:2px;text-transform:uppercase;margin-bottom:14px&quot;>Calculation Mode</div>
+    <div style=&quot;font-size:10px;color:#B8A0CC;line-height:1.85&quot;>
+      Enter a move + target.<br>
+      Get a full damage matrix<br>
+      across investment tiers<br>
+      with HP% and<br>
+      critical hit values.
+    </div>
+  </div>
+
+  <!-- Bottom note -->
+  <div style=&quot;position:absolute;bottom:30px;left:52px;right:52px;display:flex;align-items:center;gap:24px&quot;>
+    <div style=&quot;font-size:9px;color:#9B00FF;letter-spacing:2px&quot;>
+      <span style=&quot;color:#FF0080&quot;>EN</span> / <span style=&quot;color:#9B00FF&quot;>한국어</span> input supported
+    </div>
+    <div style=&quot;flex:1;height:1px;background:rgba(155,0,255,0.2)&quot;></div>
+    <div style=&quot;font-size:9px;color:#B8A0CC;letter-spacing:1px&quot;>typo correction built-in</div>
+  </div>
+
+</div>
+</body>
+</html>
+" sandbox="allow-same-origin"></iframe>
+        <iframe class="slide-frame" data-slide="4" srcdoc="<!DOCTYPE html>
+<html lang=&quot;en&quot;>
+<head>
+<base href=&quot;./&quot;>
+<script>
+(() => {
+  const slideFile = &quot;slide-04.html&quot;;
+  const localAssetPrefix = &quot;./assets/&quot;;
+  const absolutePathRe = /^(file:\/\/|\/Users\/|\/home\/|\/var\/|\/tmp\/|\/private\/|\/Volumes\/|[A-Za-z]:[\\/]|\\\\)/i;
+  const schemeRe = /^[a-z][a-z0-9+\-.]*:/i;
+  const prefix = '[slides-grab:image]';
+
+  function describeElement(element) {
+    if (!element || element.nodeType !== Node.ELEMENT_NODE) return '';
+    if (element === document.body) return 'body';
+
+    const parts = [];
+    let current = element;
+    while (current &amp;&amp; current.nodeType === Node.ELEMENT_NODE &amp;&amp; current !== document.body) {
+      let part = current.tagName.toLowerCase();
+      if (current.id) {
+        part += '#' + current.id;
+        parts.unshift(part);
+        break;
+      }
+      if (current.classList.length > 0) {
+        part += '.' + Array.from(current.classList).slice(0, 2).join('.');
+      }
+      parts.unshift(part);
+      current = current.parentElement;
+    }
+    return 'body > ' + parts.join(' > ');
+  }
+
+  function warn(message, detail) {
+    console.warn(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function fail(message, detail) {
+    console.error(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function validateAssetSource(kind, source, { allowEmpty = true, onNoncanonical = 'warn' } = {}) {
+    const value = (source || '').trim();
+    if (!value) {
+      return allowEmpty;
+    }
+    if (value.startsWith('data:')) {
+      return true;
+    }
+    if (value.startsWith('https://')) {
+      fail('remote ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (value.startsWith('http://')) {
+      fail('remote http:// ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (absolutePathRe.test(value) || value.startsWith('/')) {
+      fail('non-portable ' + kind + ' path is unsupported', { src: value });
+      return false;
+    }
+    if (schemeRe.test(value)) {
+      fail('unsupported ' + kind + ' URL scheme in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (!value.startsWith(localAssetPrefix)) {
+      const report = onNoncanonical === 'fail' ? fail : warn;
+      report('noncanonical local ' + kind + ' path should use ./assets/<file>', { src: value });
+    }
+    return true;
+  }
+
+  function getVideoSources(video) {
+    const sources = [];
+    const directSrc = (video.getAttribute('src') || '').trim();
+    if (directSrc) {
+      sources.push(directSrc);
+    }
+    for (const source of video.querySelectorAll('source[src]')) {
+      const src = (source.getAttribute('src') || '').trim();
+      if (src) {
+        sources.push(src);
+      }
+    }
+    return sources;
+  }
+
+  window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLImageElement) {
+      const src = (target.getAttribute('src') || target.currentSrc || '').trim();
+      if (!src || src.startsWith('data:')) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local asset', { src });
+        return;
+      }
+      fail('image failed to load', { src });
+      return;
+    }
+
+    if (target instanceof HTMLVideoElement) {
+      const sources = getVideoSources(target);
+      if (sources.some((src) => src.startsWith(localAssetPrefix))) {
+        fail('missing local video asset', { sources });
+        return;
+      }
+      fail('video failed to load', { sources });
+      return;
+    }
+
+    if (target instanceof HTMLSourceElement &amp;&amp; target.parentElement instanceof HTMLVideoElement) {
+      const src = (target.getAttribute('src') || '').trim();
+      if (!src) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local video asset', { src });
+        return;
+      }
+      fail('video source failed to load', { src });
+    }
+  }, true);
+
+  window.addEventListener('DOMContentLoaded', () => {
+    for (const image of document.querySelectorAll('img[src]')) {
+      const src = (image.getAttribute('src') || '').trim();
+      validateAssetSource('image', src);
+    }
+
+    for (const video of document.querySelectorAll('video')) {
+      for (const src of getVideoSources(video)) {
+        validateAssetSource('video', src);
+      }
+
+      const poster = (video.getAttribute('poster') || '').trim();
+      if (poster) {
+        validateAssetSource('image', poster);
+      }
+    }
+
+    for (const element of document.body.querySelectorAll('*')) {
+      if (element === document.body) continue;
+      const backgroundImage = window.getComputedStyle(element).backgroundImage;
+      if (!backgroundImage || backgroundImage === 'none' || !backgroundImage.includes('url(')) continue;
+      fail('non-body background-image is not supported for slide content', {
+        element: describeElement(element),
+        backgroundImage,
+      });
+    }
+  });
+})();
+</script>
+<meta charset=&quot;UTF-8&quot;>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Space+Mono:wght@400;700&amp;display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class=&quot;slide&quot;>
+
+  <!-- Background -->
+  <svg style=&quot;position:absolute;inset:0;width:720px;height:405px&quot; viewBox=&quot;0 0 720 405&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;><defs><clipPath id=&quot;sf&quot;><rect width=&quot;720&quot; height=&quot;405&quot;/></clipPath>
+      <linearGradient id=&quot;sg4&quot; x1=&quot;0%&quot; y1=&quot;0%&quot; x2=&quot;100%&quot; y2=&quot;0%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF6B35&quot;/>
+        <stop offset=&quot;50%&quot; stop-color=&quot;#FF0080&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#9B00FF&quot;/>
+      </linearGradient>
+      <radialGradient id=&quot;glow4&quot; cx=&quot;50%&quot; cy=&quot;100%&quot; r=&quot;50%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0.25&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0&quot;/>
+      </radialGradient>
+    </defs><g clip-path=&quot;url(#sf)&quot;>
+    <circle cx=&quot;60&quot; cy=&quot;20&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.4&quot;/>
+    <circle cx=&quot;650&quot; cy=&quot;35&quot; r=&quot;1&quot; fill=&quot;#fff&quot; opacity=&quot;0.35&quot;/>
+    
+    <line x1=&quot;360.00&quot; y1=&quot;350.00&quot; x2=&quot;100.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.18&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;350.00&quot; x2=&quot;620.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.18&quot;/>
+    <rect x=&quot;0&quot; y=&quot;365&quot; width=&quot;720&quot; height=&quot;40&quot; fill=&quot;url(#glow4)&quot;/>
+    <path d=&quot;M 230 405 A 130 58 0 0 1 490 405 Z&quot; fill=&quot;url(#sg4)&quot; opacity=&quot;0.65&quot;//>
+  </g></svg>
+
+  <!-- Title -->
+  <div style=&quot;position:absolute;top:28px;left:52px;font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:6px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text&quot;>SPEED COMPARISON</div>
+  <div style=&quot;position:absolute;top:68px;left:52px;width:616px;height:1px;background:linear-gradient(90deg,#FF6B35,transparent)&quot;></div>
+
+  <!-- Left: scenario list -->
+  <div style=&quot;position:absolute;top:88px;left:52px;width:300px&quot;>
+    <div style=&quot;font-size:9px;color:#FF6B35;letter-spacing:3px;text-transform:uppercase;margin-bottom:12px&quot;>5 Scenarios (Lv. 50)</div>
+
+    <!-- Scenario rows -->
+    <div style=&quot;display:flex;flex-direction:column;gap:8px&quot;>
+      <div style=&quot;display:flex;align-items:center;gap:10px&quot;>
+        <div style=&quot;width:8px;height:8px;border-radius:50%;background:#FF6B35;flex-shrink:0&quot;></div>
+        <div style=&quot;font-size:10px;color:#fff&quot;>Max Speed + Scarf</div>
+        <div style=&quot;font-size:9px;color:#B8A0CC;margin-left:auto&quot;>+Spe · 252EV · Scarf</div>
+      </div>
+      <div style=&quot;display:flex;align-items:center;gap:10px&quot;>
+        <div style=&quot;width:8px;height:8px;border-radius:50%;background:#FF0080;flex-shrink:0&quot;></div>
+        <div style=&quot;font-size:10px;color:#fff&quot;>Max Speed</div>
+        <div style=&quot;font-size:9px;color:#B8A0CC;margin-left:auto&quot;>+Spe · 252EV</div>
+      </div>
+      <div style=&quot;display:flex;align-items:center;gap:10px&quot;>
+        <div style=&quot;width:8px;height:8px;border-radius:50%;background:#9B00FF;flex-shrink:0&quot;></div>
+        <div style=&quot;font-size:10px;color:#fff&quot;>Neutral Max</div>
+        <div style=&quot;font-size:9px;color:#B8A0CC;margin-left:auto&quot;>Neutral · 252EV</div>
+      </div>
+      <div style=&quot;display:flex;align-items:center;gap:10px&quot;>
+        <div style=&quot;width:8px;height:8px;border-radius:50%;background:#7040A0;flex-shrink:0&quot;></div>
+        <div style=&quot;font-size:10px;color:#fff&quot;>No Investment</div>
+        <div style=&quot;font-size:9px;color:#B8A0CC;margin-left:auto&quot;>Neutral · 0EV</div>
+      </div>
+      <div style=&quot;display:flex;align-items:center;gap:10px&quot;>
+        <div style=&quot;width:8px;height:8px;border-radius:50%;background:#3A2060;flex-shrink:0&quot;></div>
+        <div style=&quot;font-size:10px;color:#B8A0CC&quot;>Min Speed</div>
+        <div style=&quot;font-size:9px;color:#B8A0CC;margin-left:auto&quot;>−Spe · 0EV</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: color key + mini table example -->
+  <div style=&quot;position:absolute;top:88px;left:390px;width:280px&quot;>
+    <div style=&quot;font-size:9px;color:#FF6B35;letter-spacing:3px;text-transform:uppercase;margin-bottom:12px&quot;>Color Coding</div>
+
+    <!-- Color legend -->
+    <div style=&quot;display:flex;gap:16px;margin-bottom:18px&quot;>
+      <div style=&quot;display:flex;align-items:center;gap:6px&quot;>
+        <div style=&quot;width:10px;height:10px;background:#22C55E;border-radius:2px&quot;></div>
+        <div style=&quot;font-size:10px;color:#B8A0CC&quot;>Faster</div>
+      </div>
+      <div style=&quot;display:flex;align-items:center;gap:6px&quot;>
+        <div style=&quot;width:10px;height:10px;background:#EF4444;border-radius:2px&quot;></div>
+        <div style=&quot;font-size:10px;color:#B8A0CC&quot;>Slower</div>
+      </div>
+      <div style=&quot;display:flex;align-items:center;gap:6px&quot;>
+        <div style=&quot;width:10px;height:10px;background:#EAB308;border-radius:2px&quot;></div>
+        <div style=&quot;font-size:10px;color:#B8A0CC&quot;>Tie</div>
+      </div>
+    </div>
+
+    <!-- Mini table mockup -->
+    <div style=&quot;font-size:9px;background:rgba(255,0,128,0.06);border:1px solid rgba(255,0,128,0.25);border-radius:3px;overflow:hidden&quot;>
+      <div style=&quot;display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid rgba(255,0,128,0.2)&quot;>
+        <div style=&quot;padding:5px 8px;font-size:8px;color:#FF6B35;border-right:1px solid rgba(255,0,128,0.2)&quot;>Scenario</div>
+        <div style=&quot;padding:5px 8px;font-size:8px;color:#B8A0CC;text-align:center;border-right:1px solid rgba(255,0,128,0.2)&quot;>Dragapult</div>
+        <div style=&quot;padding:5px 8px;font-size:8px;color:#B8A0CC;text-align:center&quot;>Garchomp</div>
+      </div>
+      <div style=&quot;display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid rgba(255,0,128,0.15)&quot;>
+        <div style=&quot;padding:5px 8px;font-size:8px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.2)&quot;>Max+Scarf</div>
+        <div style=&quot;padding:5px 8px;font-size:9px;color:#22C55E;text-align:center;font-weight:700;border-right:1px solid rgba(255,0,128,0.2)&quot;>319</div>
+        <div style=&quot;padding:5px 8px;font-size:9px;color:#EF4444;text-align:center&quot;>253</div>
+      </div>
+      <div style=&quot;display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid rgba(255,0,128,0.15)&quot;>
+        <div style=&quot;padding:5px 8px;font-size:8px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.2)&quot;>Max Speed</div>
+        <div style=&quot;padding:5px 8px;font-size:9px;color:#22C55E;text-align:center;font-weight:700;border-right:1px solid rgba(255,0,128,0.2)&quot;>213</div>
+        <div style=&quot;padding:5px 8px;font-size:9px;color:#EF4444;text-align:center&quot;>169</div>
+      </div>
+      <div style=&quot;display:grid;grid-template-columns:1fr 1fr 1fr&quot;>
+        <div style=&quot;padding:5px 8px;font-size:8px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.2)&quot;>No Invest</div>
+        <div style=&quot;padding:5px 8px;font-size:9px;color:#22C55E;text-align:center;font-weight:700;border-right:1px solid rgba(255,0,128,0.2)&quot;>162</div>
+        <div style=&quot;padding:5px 8px;font-size:9px;color:#EF4444;text-align:center&quot;>122</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
+" sandbox="allow-same-origin"></iframe>
+        <iframe class="slide-frame" data-slide="5" srcdoc="<!DOCTYPE html>
+<html lang=&quot;en&quot;>
+<head>
+<base href=&quot;./&quot;>
+<script>
+(() => {
+  const slideFile = &quot;slide-05.html&quot;;
+  const localAssetPrefix = &quot;./assets/&quot;;
+  const absolutePathRe = /^(file:\/\/|\/Users\/|\/home\/|\/var\/|\/tmp\/|\/private\/|\/Volumes\/|[A-Za-z]:[\\/]|\\\\)/i;
+  const schemeRe = /^[a-z][a-z0-9+\-.]*:/i;
+  const prefix = '[slides-grab:image]';
+
+  function describeElement(element) {
+    if (!element || element.nodeType !== Node.ELEMENT_NODE) return '';
+    if (element === document.body) return 'body';
+
+    const parts = [];
+    let current = element;
+    while (current &amp;&amp; current.nodeType === Node.ELEMENT_NODE &amp;&amp; current !== document.body) {
+      let part = current.tagName.toLowerCase();
+      if (current.id) {
+        part += '#' + current.id;
+        parts.unshift(part);
+        break;
+      }
+      if (current.classList.length > 0) {
+        part += '.' + Array.from(current.classList).slice(0, 2).join('.');
+      }
+      parts.unshift(part);
+      current = current.parentElement;
+    }
+    return 'body > ' + parts.join(' > ');
+  }
+
+  function warn(message, detail) {
+    console.warn(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function fail(message, detail) {
+    console.error(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function validateAssetSource(kind, source, { allowEmpty = true, onNoncanonical = 'warn' } = {}) {
+    const value = (source || '').trim();
+    if (!value) {
+      return allowEmpty;
+    }
+    if (value.startsWith('data:')) {
+      return true;
+    }
+    if (value.startsWith('https://')) {
+      fail('remote ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (value.startsWith('http://')) {
+      fail('remote http:// ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (absolutePathRe.test(value) || value.startsWith('/')) {
+      fail('non-portable ' + kind + ' path is unsupported', { src: value });
+      return false;
+    }
+    if (schemeRe.test(value)) {
+      fail('unsupported ' + kind + ' URL scheme in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (!value.startsWith(localAssetPrefix)) {
+      const report = onNoncanonical === 'fail' ? fail : warn;
+      report('noncanonical local ' + kind + ' path should use ./assets/<file>', { src: value });
+    }
+    return true;
+  }
+
+  function getVideoSources(video) {
+    const sources = [];
+    const directSrc = (video.getAttribute('src') || '').trim();
+    if (directSrc) {
+      sources.push(directSrc);
+    }
+    for (const source of video.querySelectorAll('source[src]')) {
+      const src = (source.getAttribute('src') || '').trim();
+      if (src) {
+        sources.push(src);
+      }
+    }
+    return sources;
+  }
+
+  window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLImageElement) {
+      const src = (target.getAttribute('src') || target.currentSrc || '').trim();
+      if (!src || src.startsWith('data:')) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local asset', { src });
+        return;
+      }
+      fail('image failed to load', { src });
+      return;
+    }
+
+    if (target instanceof HTMLVideoElement) {
+      const sources = getVideoSources(target);
+      if (sources.some((src) => src.startsWith(localAssetPrefix))) {
+        fail('missing local video asset', { sources });
+        return;
+      }
+      fail('video failed to load', { sources });
+      return;
+    }
+
+    if (target instanceof HTMLSourceElement &amp;&amp; target.parentElement instanceof HTMLVideoElement) {
+      const src = (target.getAttribute('src') || '').trim();
+      if (!src) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local video asset', { src });
+        return;
+      }
+      fail('video source failed to load', { src });
+    }
+  }, true);
+
+  window.addEventListener('DOMContentLoaded', () => {
+    for (const image of document.querySelectorAll('img[src]')) {
+      const src = (image.getAttribute('src') || '').trim();
+      validateAssetSource('image', src);
+    }
+
+    for (const video of document.querySelectorAll('video')) {
+      for (const src of getVideoSources(video)) {
+        validateAssetSource('video', src);
+      }
+
+      const poster = (video.getAttribute('poster') || '').trim();
+      if (poster) {
+        validateAssetSource('image', poster);
+      }
+    }
+
+    for (const element of document.body.querySelectorAll('*')) {
+      if (element === document.body) continue;
+      const backgroundImage = window.getComputedStyle(element).backgroundImage;
+      if (!backgroundImage || backgroundImage === 'none' || !backgroundImage.includes('url(')) continue;
+      fail('non-body background-image is not supported for slide content', {
+        element: describeElement(element),
+        backgroundImage,
+      });
+    }
+  });
+})();
+</script>
+<meta charset=&quot;UTF-8&quot;>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Space+Mono:wght@400;700&amp;display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class=&quot;slide&quot;>
+
+  <!-- Background -->
+  <svg style=&quot;position:absolute;inset:0;width:720px;height:405px&quot; viewBox=&quot;0 0 720 405&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;><defs><clipPath id=&quot;sf&quot;><rect width=&quot;720&quot; height=&quot;405&quot;/></clipPath>
+      <linearGradient id=&quot;sg5&quot; x1=&quot;0%&quot; y1=&quot;0%&quot; x2=&quot;100%&quot; y2=&quot;0%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF6B35&quot;/>
+        <stop offset=&quot;50%&quot; stop-color=&quot;#FF0080&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#9B00FF&quot;/>
+      </linearGradient>
+      <radialGradient id=&quot;glow5&quot; cx=&quot;50%&quot; cy=&quot;100%&quot; r=&quot;50%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0.22&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0&quot;/>
+      </radialGradient>
+    </defs><g clip-path=&quot;url(#sf)&quot;>
+    <circle cx=&quot;50&quot; cy=&quot;18&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.35&quot;/>
+    <circle cx=&quot;670&quot; cy=&quot;28&quot; r=&quot;0.8&quot; fill=&quot;#FF0080&quot; opacity=&quot;0.3&quot;/>
+    
+    <line x1=&quot;360.00&quot; y1=&quot;358.00&quot; x2=&quot;100.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.18&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;358.00&quot; x2=&quot;620.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.18&quot;/>
+    <rect x=&quot;0&quot; y=&quot;368&quot; width=&quot;720&quot; height=&quot;37&quot; fill=&quot;url(#glow5)&quot;/>
+    <path d=&quot;M 240 405 A 120 54 0 0 1 480 405 Z&quot; fill=&quot;url(#sg5)&quot; opacity=&quot;0.62&quot;//>
+  </g></svg>
+
+  <!-- Title -->
+  <div style=&quot;position:absolute;top:28px;left:52px;font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:6px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text&quot;>OVERTAKE MATRIX</div>
+  <div style=&quot;position:absolute;top:68px;left:52px;width:616px;height:1px;background:linear-gradient(90deg,#FF6B35,transparent)&quot;></div>
+
+  <!-- Subtitle -->
+  <div style=&quot;position:absolute;top:80px;right:52px;font-size:9px;color:#B8A0CC;letter-spacing:1px&quot;>What does the slower Pokemon need?</div>
+
+  <!-- Matrix table -->
+  <div style=&quot;position:absolute;top:96px;left:52px;right:52px&quot;>
+    <!-- Column headers row -->
+    <div style=&quot;display:grid;grid-template-columns:130px 1fr 1fr 1fr;gap:0;margin-bottom:0&quot;>
+      <div style=&quot;padding:6px 8px;font-size:8px;color:#FF6B35;letter-spacing:1px;text-transform:uppercase&quot;></div>
+      <div style=&quot;padding:6px 8px;text-align:center;font-size:8px;color:#B8A0CC;letter-spacing:1px;background:rgba(255,0,128,0.05);border-bottom:1px solid rgba(255,0,128,0.3);border-right:1px solid rgba(255,0,128,0.15)&quot;>vs No Invest<br><span style=&quot;color:#FF6B35;font-size:9px&quot;>(122)</span></div>
+      <div style=&quot;padding:6px 8px;text-align:center;font-size:8px;color:#B8A0CC;letter-spacing:1px;background:rgba(255,0,128,0.05);border-bottom:1px solid rgba(255,0,128,0.3);border-right:1px solid rgba(255,0,128,0.15)&quot;>vs Max Speed<br><span style=&quot;color:#FF0080;font-size:9px&quot;>(213)</span></div>
+      <div style=&quot;padding:6px 8px;text-align:center;font-size:8px;color:#B8A0CC;letter-spacing:1px;background:rgba(155,0,255,0.05);border-bottom:1px solid rgba(155,0,255,0.3)&quot;>vs Max+Scarf<br><span style=&quot;color:#9B00FF;font-size:9px&quot;>(319)</span></div>
+    </div>
+
+    <!-- Row: +Spe -->
+    <div style=&quot;display:grid;grid-template-columns:130px 1fr 1fr 1fr;gap:0;border-bottom:1px solid rgba(255,255,255,0.05)&quot;>
+      <div style=&quot;padding:7px 8px;font-size:9px;color:#FF6B35;border-right:1px solid rgba(255,0,128,0.15)&quot;>+Spe</div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:10px;color:#22C55E;font-weight:700;border-right:1px solid rgba(255,0,128,0.15)&quot;>0 EV<br><span style=&quot;font-size:8px;color:#B8A0CC&quot;>→ 178</span></div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:10px;color:#22C55E;font-weight:700;border-right:1px solid rgba(255,0,128,0.15)&quot;>0 EV<br><span style=&quot;font-size:8px;color:#B8A0CC&quot;>→ 178</span></div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:12px;color:#EF4444;font-weight:700&quot;>✕</div>
+    </div>
+
+    <!-- Row: Neutral -->
+    <div style=&quot;display:grid;grid-template-columns:130px 1fr 1fr 1fr;gap:0;border-bottom:1px solid rgba(255,255,255,0.05)&quot;>
+      <div style=&quot;padding:7px 8px;font-size:9px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.15)&quot;>Neutral</div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:10px;color:#22C55E;font-weight:700;border-right:1px solid rgba(255,0,128,0.15)&quot;>0 EV<br><span style=&quot;font-size:8px;color:#B8A0CC&quot;>→ 162</span></div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:10px;color:#EAB308;font-weight:700;border-right:1px solid rgba(255,0,128,0.15)&quot;>60 EV<br><span style=&quot;font-size:8px;color:#B8A0CC&quot;>→ 170</span></div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:12px;color:#EF4444;font-weight:700&quot;>✕</div>
+    </div>
+
+    <!-- Row: +Spe+Scarf -->
+    <div style=&quot;display:grid;grid-template-columns:130px 1fr 1fr 1fr;gap:0;border-bottom:1px solid rgba(255,255,255,0.05)&quot;>
+      <div style=&quot;padding:7px 8px;font-size:9px;color:#FF6B35;border-right:1px solid rgba(255,0,128,0.15)&quot;>+Spe + Scarf</div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:10px;color:#22C55E;font-weight:700;border-right:1px solid rgba(255,0,128,0.15)&quot;>0 EV<br><span style=&quot;font-size:8px;color:#B8A0CC&quot;>→ 267</span></div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:10px;color:#22C55E;font-weight:700;border-right:1px solid rgba(255,0,128,0.15)&quot;>0 EV<br><span style=&quot;font-size:8px;color:#B8A0CC&quot;>→ 267</span></div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:10px;color:#22C55E;font-weight:700&quot;>0 EV<br><span style=&quot;font-size:8px;color:#B8A0CC&quot;>→ 267</span></div>
+    </div>
+
+    <!-- Row: Neutral+Scarf -->
+    <div style=&quot;display:grid;grid-template-columns:130px 1fr 1fr 1fr;gap:0&quot;>
+      <div style=&quot;padding:7px 8px;font-size:9px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.15)&quot;>Neutral + Scarf</div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:10px;color:#22C55E;font-weight:700;border-right:1px solid rgba(255,0,128,0.15)&quot;>0 EV<br><span style=&quot;font-size:8px;color:#B8A0CC&quot;>→ 243</span></div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:10px;color:#EAB308;font-weight:700;border-right:1px solid rgba(255,0,128,0.15)&quot;>60 EV<br><span style=&quot;font-size:8px;color:#B8A0CC&quot;>→ 255</span></div>
+      <div style=&quot;padding:7px 8px;text-align:center;font-size:12px;color:#EF4444;font-weight:700&quot;>✕</div>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div style=&quot;position:absolute;bottom:28px;left:52px;display:flex;gap:20px;align-items:center&quot;>
+    <div style=&quot;font-size:8px;color:#B8A0CC;letter-spacing:1px&quot;>Example: Garchomp → Dragapult</div>
+    <div style=&quot;display:flex;gap:12px&quot;>
+      <span style=&quot;font-size:9px;color:#22C55E&quot;>■ possible</span>
+      <span style=&quot;font-size:9px;color:#EAB308&quot;>■ conditional</span>
+      <span style=&quot;font-size:9px;color:#EF4444&quot;>✕ impossible</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
+" sandbox="allow-same-origin"></iframe>
+        <iframe class="slide-frame" data-slide="6" srcdoc="<!DOCTYPE html>
+<html lang=&quot;en&quot;>
+<head>
+<base href=&quot;./&quot;>
+<script>
+(() => {
+  const slideFile = &quot;slide-06.html&quot;;
+  const localAssetPrefix = &quot;./assets/&quot;;
+  const absolutePathRe = /^(file:\/\/|\/Users\/|\/home\/|\/var\/|\/tmp\/|\/private\/|\/Volumes\/|[A-Za-z]:[\\/]|\\\\)/i;
+  const schemeRe = /^[a-z][a-z0-9+\-.]*:/i;
+  const prefix = '[slides-grab:image]';
+
+  function describeElement(element) {
+    if (!element || element.nodeType !== Node.ELEMENT_NODE) return '';
+    if (element === document.body) return 'body';
+
+    const parts = [];
+    let current = element;
+    while (current &amp;&amp; current.nodeType === Node.ELEMENT_NODE &amp;&amp; current !== document.body) {
+      let part = current.tagName.toLowerCase();
+      if (current.id) {
+        part += '#' + current.id;
+        parts.unshift(part);
+        break;
+      }
+      if (current.classList.length > 0) {
+        part += '.' + Array.from(current.classList).slice(0, 2).join('.');
+      }
+      parts.unshift(part);
+      current = current.parentElement;
+    }
+    return 'body > ' + parts.join(' > ');
+  }
+
+  function warn(message, detail) {
+    console.warn(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function fail(message, detail) {
+    console.error(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function validateAssetSource(kind, source, { allowEmpty = true, onNoncanonical = 'warn' } = {}) {
+    const value = (source || '').trim();
+    if (!value) {
+      return allowEmpty;
+    }
+    if (value.startsWith('data:')) {
+      return true;
+    }
+    if (value.startsWith('https://')) {
+      fail('remote ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (value.startsWith('http://')) {
+      fail('remote http:// ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (absolutePathRe.test(value) || value.startsWith('/')) {
+      fail('non-portable ' + kind + ' path is unsupported', { src: value });
+      return false;
+    }
+    if (schemeRe.test(value)) {
+      fail('unsupported ' + kind + ' URL scheme in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (!value.startsWith(localAssetPrefix)) {
+      const report = onNoncanonical === 'fail' ? fail : warn;
+      report('noncanonical local ' + kind + ' path should use ./assets/<file>', { src: value });
+    }
+    return true;
+  }
+
+  function getVideoSources(video) {
+    const sources = [];
+    const directSrc = (video.getAttribute('src') || '').trim();
+    if (directSrc) {
+      sources.push(directSrc);
+    }
+    for (const source of video.querySelectorAll('source[src]')) {
+      const src = (source.getAttribute('src') || '').trim();
+      if (src) {
+        sources.push(src);
+      }
+    }
+    return sources;
+  }
+
+  window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLImageElement) {
+      const src = (target.getAttribute('src') || target.currentSrc || '').trim();
+      if (!src || src.startsWith('data:')) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local asset', { src });
+        return;
+      }
+      fail('image failed to load', { src });
+      return;
+    }
+
+    if (target instanceof HTMLVideoElement) {
+      const sources = getVideoSources(target);
+      if (sources.some((src) => src.startsWith(localAssetPrefix))) {
+        fail('missing local video asset', { sources });
+        return;
+      }
+      fail('video failed to load', { sources });
+      return;
+    }
+
+    if (target instanceof HTMLSourceElement &amp;&amp; target.parentElement instanceof HTMLVideoElement) {
+      const src = (target.getAttribute('src') || '').trim();
+      if (!src) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local video asset', { src });
+        return;
+      }
+      fail('video source failed to load', { src });
+    }
+  }, true);
+
+  window.addEventListener('DOMContentLoaded', () => {
+    for (const image of document.querySelectorAll('img[src]')) {
+      const src = (image.getAttribute('src') || '').trim();
+      validateAssetSource('image', src);
+    }
+
+    for (const video of document.querySelectorAll('video')) {
+      for (const src of getVideoSources(video)) {
+        validateAssetSource('video', src);
+      }
+
+      const poster = (video.getAttribute('poster') || '').trim();
+      if (poster) {
+        validateAssetSource('image', poster);
+      }
+    }
+
+    for (const element of document.body.querySelectorAll('*')) {
+      if (element === document.body) continue;
+      const backgroundImage = window.getComputedStyle(element).backgroundImage;
+      if (!backgroundImage || backgroundImage === 'none' || !backgroundImage.includes('url(')) continue;
+      fail('non-body background-image is not supported for slide content', {
+        element: describeElement(element),
+        backgroundImage,
+      });
+    }
+  });
+})();
+</script>
+<meta charset=&quot;UTF-8&quot;>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Space+Mono:wght@400;700&amp;display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class=&quot;slide&quot;>
+
+  <!-- Background -->
+  <svg style=&quot;position:absolute;inset:0;width:720px;height:405px&quot; viewBox=&quot;0 0 720 405&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;><defs><clipPath id=&quot;sf&quot;><rect width=&quot;720&quot; height=&quot;405&quot;/></clipPath>
+      <linearGradient id=&quot;sg6&quot; x1=&quot;0%&quot; y1=&quot;0%&quot; x2=&quot;100%&quot; y2=&quot;0%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF6B35&quot;/>
+        <stop offset=&quot;50%&quot; stop-color=&quot;#FF0080&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#9B00FF&quot;/>
+      </linearGradient>
+      <radialGradient id=&quot;glow6&quot; cx=&quot;50%&quot; cy=&quot;100%&quot; r=&quot;50%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0.22&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0&quot;/>
+      </radialGradient>
+    </defs><g clip-path=&quot;url(#sf)&quot;>
+    <circle cx=&quot;48&quot; cy=&quot;20&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.38&quot;/>
+    <circle cx=&quot;660&quot; cy=&quot;32&quot; r=&quot;0.8&quot; fill=&quot;#9B00FF&quot; opacity=&quot;0.35&quot;/>
+    
+    <line x1=&quot;360.00&quot; y1=&quot;358.00&quot; x2=&quot;120.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.15&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;358.00&quot; x2=&quot;600.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.15&quot;/>
+    <rect x=&quot;0&quot; y=&quot;368&quot; width=&quot;720&quot; height=&quot;37&quot; fill=&quot;url(#glow6)&quot;/>
+    <path d=&quot;M 240 405 A 120 54 0 0 1 480 405 Z&quot; fill=&quot;url(#sg6)&quot; opacity=&quot;0.6&quot;//>
+  </g></svg>
+
+  <!-- Title -->
+  <div style=&quot;position:absolute;top:28px;left:52px;font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:6px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text&quot;>DAMAGE CALCULATION</div>
+  <div style=&quot;position:absolute;top:68px;left:52px;width:616px;height:1px;background:linear-gradient(90deg,#FF6B35,transparent)&quot;></div>
+
+  <!-- Left: Inputs -->
+  <div style=&quot;position:absolute;top:86px;left:52px;width:200px&quot;>
+    <div style=&quot;font-size:9px;color:#FF6B35;letter-spacing:2px;text-transform:uppercase;margin-bottom:10px&quot;>Inputs</div>
+    <div style=&quot;display:flex;flex-direction:column;gap:6px&quot;>
+      <div style=&quot;background:rgba(255,107,53,0.08);border-left:2px solid #FF6B35;padding:5px 8px;font-size:9px;color:#FF6B35&quot;>Attacker Pokemon</div>
+      <div style=&quot;background:rgba(255,107,53,0.08);border-left:2px solid #FF6B35;padding:5px 8px;font-size:9px;color:#FF6B35&quot;>Defender Pokemon</div>
+      <div style=&quot;background:rgba(255,0,128,0.08);border-left:2px solid #FF0080;padding:5px 8px;font-size:9px;color:#FF0080&quot;>Move Name (optional)</div>
+      <div style=&quot;background:rgba(255,0,128,0.08);border-left:2px solid #FF0080;padding:5px 8px;font-size:9px;color:#FF0080&quot;>Power  ·  Type  ·  Category</div>
+    </div>
+    <div style=&quot;margin-top:14px;font-size:8px;color:#B8A0CC;line-height:1.7&quot;>
+      Physical → uses Atk / Def<br>
+      Special  → uses SpA / SpD
+    </div>
+  </div>
+
+  <!-- Right: 3×3 matrix + crit -->
+  <div style=&quot;position:absolute;top:86px;left:278px;right:52px&quot;>
+    <div style=&quot;font-size:9px;color:#FF0080;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px&quot;>Damage Matrix</div>
+
+    <!-- Header -->
+    <div style=&quot;display:grid;grid-template-columns:90px 1fr 1fr 1fr;gap:0&quot;>
+      <div style=&quot;padding:4px 6px;font-size:7px;color:#FF6B35;letter-spacing:1px;border-bottom:1px solid rgba(255,0,128,0.3)&quot;>Atk ↓ / Def →</div>
+      <div style=&quot;padding:4px 6px;text-align:center;font-size:7px;color:#B8A0CC;border-bottom:1px solid rgba(255,0,128,0.3);border-right:1px solid rgba(255,0,128,0.12)&quot;>No Invest</div>
+      <div style=&quot;padding:4px 6px;text-align:center;font-size:7px;color:#B8A0CC;border-bottom:1px solid rgba(255,0,128,0.3);border-right:1px solid rgba(255,0,128,0.12)&quot;>252 Neutral</div>
+      <div style=&quot;padding:4px 6px;text-align:center;font-size:7px;color:#B8A0CC;border-bottom:1px solid rgba(255,0,128,0.3)&quot;>252 +Def/SpD</div>
+    </div>
+
+    <!-- Row 1: No Invest -->
+    <div style=&quot;display:grid;grid-template-columns:90px 1fr 1fr 1fr;border-bottom:1px solid rgba(255,255,255,0.04)&quot;>
+      <div style=&quot;padding:6px 6px;font-size:8px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.12)&quot;>No Invest</div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#fff;border-right:1px solid rgba(255,0,128,0.12)&quot;>33–39<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>21–25%</span></div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#fff;border-right:1px solid rgba(255,0,128,0.12)&quot;>25–30<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>16–19%</span></div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#fff&quot;>22–27<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>14–17%</span></div>
+    </div>
+
+    <!-- Row 2: 252 Neutral -->
+    <div style=&quot;display:grid;grid-template-columns:90px 1fr 1fr 1fr;border-bottom:1px solid rgba(255,255,255,0.04)&quot;>
+      <div style=&quot;padding:6px 6px;font-size:8px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.12)&quot;>252 Neutral</div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#fff;border-right:1px solid rgba(255,0,128,0.12)&quot;>40–48<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>26–31%</span></div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#fff;border-right:1px solid rgba(255,0,128,0.12)&quot;>30–36<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>19–23%</span></div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#fff&quot;>28–33<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>18–21%</span></div>
+    </div>
+
+    <!-- Row 3: 252 +Atk/SpA -->
+    <div style=&quot;display:grid;grid-template-columns:90px 1fr 1fr 1fr;border-bottom:1px solid rgba(255,0,128,0.3)&quot;>
+      <div style=&quot;padding:6px 6px;font-size:8px;color:#FF6B35;border-right:1px solid rgba(255,0,128,0.12)&quot;>252 +Atk/SpA</div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#EAB308;border-right:1px solid rgba(255,0,128,0.12)&quot;>45–53<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>29–34%</span></div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#fff;border-right:1px solid rgba(255,0,128,0.12)&quot;>34–40<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>22–26%</span></div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#fff&quot;>30–36<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>19–23%</span></div>
+    </div>
+
+    <!-- Crit row -->
+    <div style=&quot;display:grid;grid-template-columns:90px 1fr 1fr 1fr;background:rgba(234,179,8,0.06)&quot;>
+      <div style=&quot;padding:6px 6px;font-size:8px;color:#EAB308;border-right:1px solid rgba(255,0,128,0.12)&quot;>252+ Crit</div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#EAB308;border-right:1px solid rgba(255,0,128,0.12)&quot;>≤79<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>≤51%</span></div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#EAB308;border-right:1px solid rgba(255,0,128,0.12)&quot;>≤60<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>≤39%</span></div>
+      <div style=&quot;padding:6px 6px;text-align:center;font-size:8px;color:#EAB308&quot;>≤54<br><span style=&quot;color:#B8A0CC;font-size:7px&quot;>≤35%</span></div>
+    </div>
+    <div style=&quot;margin-top:6px;font-size:8px;color:#B8A0CC;text-align:right&quot;>Example: Dragapult Pyro Ball → Cinderace</div>
+  </div>
+
+  <!-- Color key -->
+  <div style=&quot;position:absolute;bottom:28px;left:52px;display:flex;gap:16px;align-items:center&quot;>
+    <span style=&quot;font-size:9px;color:#22C55E&quot;>■ OHKO (100%+)</span>
+    <span style=&quot;font-size:9px;color:#EAB308&quot;>■ 2HKO range (50%+)</span>
+    <span style=&quot;font-size:9px;color:#EAB308&quot;>★ Crit row</span>
+  </div>
+
+</div>
+</body>
+</html>
+" sandbox="allow-same-origin"></iframe>
+        <iframe class="slide-frame" data-slide="7" srcdoc="<!DOCTYPE html>
+<html lang=&quot;en&quot;>
+<head>
+<base href=&quot;./&quot;>
+<script>
+(() => {
+  const slideFile = &quot;slide-07.html&quot;;
+  const localAssetPrefix = &quot;./assets/&quot;;
+  const absolutePathRe = /^(file:\/\/|\/Users\/|\/home\/|\/var\/|\/tmp\/|\/private\/|\/Volumes\/|[A-Za-z]:[\\/]|\\\\)/i;
+  const schemeRe = /^[a-z][a-z0-9+\-.]*:/i;
+  const prefix = '[slides-grab:image]';
+
+  function describeElement(element) {
+    if (!element || element.nodeType !== Node.ELEMENT_NODE) return '';
+    if (element === document.body) return 'body';
+
+    const parts = [];
+    let current = element;
+    while (current &amp;&amp; current.nodeType === Node.ELEMENT_NODE &amp;&amp; current !== document.body) {
+      let part = current.tagName.toLowerCase();
+      if (current.id) {
+        part += '#' + current.id;
+        parts.unshift(part);
+        break;
+      }
+      if (current.classList.length > 0) {
+        part += '.' + Array.from(current.classList).slice(0, 2).join('.');
+      }
+      parts.unshift(part);
+      current = current.parentElement;
+    }
+    return 'body > ' + parts.join(' > ');
+  }
+
+  function warn(message, detail) {
+    console.warn(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function fail(message, detail) {
+    console.error(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function validateAssetSource(kind, source, { allowEmpty = true, onNoncanonical = 'warn' } = {}) {
+    const value = (source || '').trim();
+    if (!value) {
+      return allowEmpty;
+    }
+    if (value.startsWith('data:')) {
+      return true;
+    }
+    if (value.startsWith('https://')) {
+      fail('remote ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (value.startsWith('http://')) {
+      fail('remote http:// ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (absolutePathRe.test(value) || value.startsWith('/')) {
+      fail('non-portable ' + kind + ' path is unsupported', { src: value });
+      return false;
+    }
+    if (schemeRe.test(value)) {
+      fail('unsupported ' + kind + ' URL scheme in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (!value.startsWith(localAssetPrefix)) {
+      const report = onNoncanonical === 'fail' ? fail : warn;
+      report('noncanonical local ' + kind + ' path should use ./assets/<file>', { src: value });
+    }
+    return true;
+  }
+
+  function getVideoSources(video) {
+    const sources = [];
+    const directSrc = (video.getAttribute('src') || '').trim();
+    if (directSrc) {
+      sources.push(directSrc);
+    }
+    for (const source of video.querySelectorAll('source[src]')) {
+      const src = (source.getAttribute('src') || '').trim();
+      if (src) {
+        sources.push(src);
+      }
+    }
+    return sources;
+  }
+
+  window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLImageElement) {
+      const src = (target.getAttribute('src') || target.currentSrc || '').trim();
+      if (!src || src.startsWith('data:')) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local asset', { src });
+        return;
+      }
+      fail('image failed to load', { src });
+      return;
+    }
+
+    if (target instanceof HTMLVideoElement) {
+      const sources = getVideoSources(target);
+      if (sources.some((src) => src.startsWith(localAssetPrefix))) {
+        fail('missing local video asset', { sources });
+        return;
+      }
+      fail('video failed to load', { sources });
+      return;
+    }
+
+    if (target instanceof HTMLSourceElement &amp;&amp; target.parentElement instanceof HTMLVideoElement) {
+      const src = (target.getAttribute('src') || '').trim();
+      if (!src) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local video asset', { src });
+        return;
+      }
+      fail('video source failed to load', { src });
+    }
+  }, true);
+
+  window.addEventListener('DOMContentLoaded', () => {
+    for (const image of document.querySelectorAll('img[src]')) {
+      const src = (image.getAttribute('src') || '').trim();
+      validateAssetSource('image', src);
+    }
+
+    for (const video of document.querySelectorAll('video')) {
+      for (const src of getVideoSources(video)) {
+        validateAssetSource('video', src);
+      }
+
+      const poster = (video.getAttribute('poster') || '').trim();
+      if (poster) {
+        validateAssetSource('image', poster);
+      }
+    }
+
+    for (const element of document.body.querySelectorAll('*')) {
+      if (element === document.body) continue;
+      const backgroundImage = window.getComputedStyle(element).backgroundImage;
+      if (!backgroundImage || backgroundImage === 'none' || !backgroundImage.includes('url(')) continue;
+      fail('non-body background-image is not supported for slide content', {
+        element: describeElement(element),
+        backgroundImage,
+      });
+    }
+  });
+})();
+</script>
+<meta charset=&quot;UTF-8&quot;>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Space+Mono:wght@400;700&amp;display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class=&quot;slide&quot;>
+
+  <!-- Background -->
+  <svg style=&quot;position:absolute;inset:0;width:720px;height:405px&quot; viewBox=&quot;0 0 720 405&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;><defs><clipPath id=&quot;sf&quot;><rect width=&quot;720&quot; height=&quot;405&quot;/></clipPath>
+      <linearGradient id=&quot;sg7&quot; x1=&quot;0%&quot; y1=&quot;0%&quot; x2=&quot;100%&quot; y2=&quot;0%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF6B35&quot;/>
+        <stop offset=&quot;50%&quot; stop-color=&quot;#FF0080&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#9B00FF&quot;/>
+      </linearGradient>
+      <radialGradient id=&quot;glow7&quot; cx=&quot;50%&quot; cy=&quot;100%&quot; r=&quot;50%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0.22&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0&quot;/>
+      </radialGradient>
+    </defs><g clip-path=&quot;url(#sf)&quot;>
+    <circle cx=&quot;52&quot; cy=&quot;22&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.38&quot;/>
+    <circle cx=&quot;665&quot; cy=&quot;38&quot; r=&quot;0.8&quot; fill=&quot;#9B00FF&quot; opacity=&quot;0.3&quot;/>
+    <circle cx=&quot;360&quot; cy=&quot;15&quot; r=&quot;0.7&quot; fill=&quot;#FF0080&quot; opacity=&quot;0.3&quot;/>
+    
+    <line x1=&quot;360.00&quot; y1=&quot;358.00&quot; x2=&quot;100.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.15&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;358.00&quot; x2=&quot;620.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.15&quot;/>
+    <rect x=&quot;0&quot; y=&quot;368&quot; width=&quot;720&quot; height=&quot;37&quot; fill=&quot;url(#glow7)&quot;/>
+    <path d=&quot;M 240 405 A 120 54 0 0 1 480 405 Z&quot; fill=&quot;url(#sg7)&quot; opacity=&quot;0.6&quot;//>
+  </g></svg>
+
+  <!-- Title -->
+  <div style=&quot;position:absolute;top:28px;left:52px;font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:6px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text&quot;>AI ANALYSIS</div>
+  <div style=&quot;position:absolute;top:68px;left:52px;width:616px;height:1px;background:linear-gradient(90deg,#FF6B35,transparent)&quot;></div>
+
+  <!-- Description -->
+  <div style=&quot;position:absolute;top:80px;right:52px;font-size:9px;color:#B8A0CC;letter-spacing:1px&quot;>Auto-attached after every calculation</div>
+
+  <!-- Two provider panels -->
+  <div style=&quot;position:absolute;top:96px;left:52px;width:290px;padding:20px;background:rgba(255,107,53,0.06);border:1px solid rgba(255,107,53,0.35);border-radius:4px&quot;>
+    <div style=&quot;font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:4px;color:#FF6B35;margin-bottom:4px&quot;>GEMINI API</div>
+    <div style=&quot;font-size:9px;color:#FF6B35;letter-spacing:2px;margin-bottom:12px&quot;>Cloud · Fastest</div>
+    <div style=&quot;font-size:9px;color:#B8A0CC;line-height:1.9&quot;>
+      Model: gemini-2.5-flash-lite<br>
+      Set env variable:<br>
+    </div>
+    <div style=&quot;margin-top:6px;background:rgba(255,107,53,0.1);border-left:2px solid #FF6B35;padding:5px 8px;font-size:9px;color:#FF6B35&quot;>
+      GEMINI_API_KEY=your_key
+    </div>
+    <div style=&quot;margin-top:8px;font-size:9px;color:#B8A0CC&quot;>Auto-selected if key is set</div>
+  </div>
+
+  <div style=&quot;position:absolute;top:96px;left:378px;width:290px;padding:20px;background:rgba(155,0,255,0.06);border:1px solid rgba(155,0,255,0.35);border-radius:4px&quot;>
+    <div style=&quot;font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:4px;color:#9B00FF;margin-bottom:4px&quot;>OLLAMA</div>
+    <div style=&quot;font-size:9px;color:#9B00FF;letter-spacing:2px;margin-bottom:12px&quot;>Local · Offline</div>
+    <div style=&quot;font-size:9px;color:#B8A0CC;line-height:1.9&quot;>
+      Model: gemma4:e2b<br>
+      Pull the model first:
+    </div>
+    <div style=&quot;margin-top:6px;background:rgba(155,0,255,0.1);border-left:2px solid #9B00FF;padding:5px 8px;font-size:9px;color:#9B00FF&quot;>
+      $ ollama pull gemma4:e2b
+    </div>
+    <div style=&quot;margin-top:8px;font-size:9px;color:#B8A0CC&quot;>Fallback if no API key</div>
+  </div>
+
+  <!-- Bottom: disable option -->
+  <div style=&quot;position:absolute;bottom:28px;left:52px;right:52px;display:flex;align-items:center;gap:16px&quot;>
+    <div style=&quot;font-size:9px;color:#B8A0CC&quot;>Skip AI entirely:</div>
+    <div style=&quot;background:rgba(255,0,128,0.08);border-left:2px solid #FF0080;padding:4px 10px;font-size:9px;color:#FF0080&quot;>$ uv run python main.py --llm none</div>
+  </div>
+
+</div>
+</body>
+</html>
+" sandbox="allow-same-origin"></iframe>
+        <iframe class="slide-frame" data-slide="8" srcdoc="<!DOCTYPE html>
+<html lang=&quot;en&quot;>
+<head>
+<base href=&quot;./&quot;>
+<script>
+(() => {
+  const slideFile = &quot;slide-08.html&quot;;
+  const localAssetPrefix = &quot;./assets/&quot;;
+  const absolutePathRe = /^(file:\/\/|\/Users\/|\/home\/|\/var\/|\/tmp\/|\/private\/|\/Volumes\/|[A-Za-z]:[\\/]|\\\\)/i;
+  const schemeRe = /^[a-z][a-z0-9+\-.]*:/i;
+  const prefix = '[slides-grab:image]';
+
+  function describeElement(element) {
+    if (!element || element.nodeType !== Node.ELEMENT_NODE) return '';
+    if (element === document.body) return 'body';
+
+    const parts = [];
+    let current = element;
+    while (current &amp;&amp; current.nodeType === Node.ELEMENT_NODE &amp;&amp; current !== document.body) {
+      let part = current.tagName.toLowerCase();
+      if (current.id) {
+        part += '#' + current.id;
+        parts.unshift(part);
+        break;
+      }
+      if (current.classList.length > 0) {
+        part += '.' + Array.from(current.classList).slice(0, 2).join('.');
+      }
+      parts.unshift(part);
+      current = current.parentElement;
+    }
+    return 'body > ' + parts.join(' > ');
+  }
+
+  function warn(message, detail) {
+    console.warn(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function fail(message, detail) {
+    console.error(prefix + ' ' + slideFile + ': ' + message, detail);
+  }
+
+  function validateAssetSource(kind, source, { allowEmpty = true, onNoncanonical = 'warn' } = {}) {
+    const value = (source || '').trim();
+    if (!value) {
+      return allowEmpty;
+    }
+    if (value.startsWith('data:')) {
+      return true;
+    }
+    if (value.startsWith('https://')) {
+      fail('remote ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (value.startsWith('http://')) {
+      fail('remote http:// ' + kind + ' URL is unsupported in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (absolutePathRe.test(value) || value.startsWith('/')) {
+      fail('non-portable ' + kind + ' path is unsupported', { src: value });
+      return false;
+    }
+    if (schemeRe.test(value)) {
+      fail('unsupported ' + kind + ' URL scheme in saved slides; download it into ./assets/<file>', { src: value });
+      return false;
+    }
+    if (!value.startsWith(localAssetPrefix)) {
+      const report = onNoncanonical === 'fail' ? fail : warn;
+      report('noncanonical local ' + kind + ' path should use ./assets/<file>', { src: value });
+    }
+    return true;
+  }
+
+  function getVideoSources(video) {
+    const sources = [];
+    const directSrc = (video.getAttribute('src') || '').trim();
+    if (directSrc) {
+      sources.push(directSrc);
+    }
+    for (const source of video.querySelectorAll('source[src]')) {
+      const src = (source.getAttribute('src') || '').trim();
+      if (src) {
+        sources.push(src);
+      }
+    }
+    return sources;
+  }
+
+  window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLImageElement) {
+      const src = (target.getAttribute('src') || target.currentSrc || '').trim();
+      if (!src || src.startsWith('data:')) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local asset', { src });
+        return;
+      }
+      fail('image failed to load', { src });
+      return;
+    }
+
+    if (target instanceof HTMLVideoElement) {
+      const sources = getVideoSources(target);
+      if (sources.some((src) => src.startsWith(localAssetPrefix))) {
+        fail('missing local video asset', { sources });
+        return;
+      }
+      fail('video failed to load', { sources });
+      return;
+    }
+
+    if (target instanceof HTMLSourceElement &amp;&amp; target.parentElement instanceof HTMLVideoElement) {
+      const src = (target.getAttribute('src') || '').trim();
+      if (!src) return;
+      if (src.startsWith(localAssetPrefix)) {
+        fail('missing local video asset', { src });
+        return;
+      }
+      fail('video source failed to load', { src });
+    }
+  }, true);
+
+  window.addEventListener('DOMContentLoaded', () => {
+    for (const image of document.querySelectorAll('img[src]')) {
+      const src = (image.getAttribute('src') || '').trim();
+      validateAssetSource('image', src);
+    }
+
+    for (const video of document.querySelectorAll('video')) {
+      for (const src of getVideoSources(video)) {
+        validateAssetSource('video', src);
+      }
+
+      const poster = (video.getAttribute('poster') || '').trim();
+      if (poster) {
+        validateAssetSource('image', poster);
+      }
+    }
+
+    for (const element of document.body.querySelectorAll('*')) {
+      if (element === document.body) continue;
+      const backgroundImage = window.getComputedStyle(element).backgroundImage;
+      if (!backgroundImage || backgroundImage === 'none' || !backgroundImage.includes('url(')) continue;
+      fail('non-body background-image is not supported for slide content', {
+        element: describeElement(element),
+        backgroundImage,
+      });
+    }
+  });
+})();
+</script>
+<meta charset=&quot;UTF-8&quot;>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Space+Mono:wght@400;700&amp;display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class=&quot;slide&quot;>
+
+  <!-- Stars -->
+  <svg style=&quot;position:absolute;inset:0;width:720px;height:405px&quot; viewBox=&quot;0 0 720 405&quot; xmlns=&quot;http://www.w3.org/2000/svg&quot;><defs><clipPath id=&quot;sf&quot;><rect width=&quot;720&quot; height=&quot;405&quot;/></clipPath>
+      <linearGradient id=&quot;sg8&quot; x1=&quot;0%&quot; y1=&quot;0%&quot; x2=&quot;100%&quot; y2=&quot;0%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF6B35&quot;/>
+        <stop offset=&quot;50%&quot; stop-color=&quot;#FF0080&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#9B00FF&quot;/>
+      </linearGradient>
+      <radialGradient id=&quot;glow8&quot; cx=&quot;50%&quot; cy=&quot;100%&quot; r=&quot;60%&quot;>
+        <stop offset=&quot;0%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0.5&quot;/>
+        <stop offset=&quot;100%&quot; stop-color=&quot;#FF0080&quot; stop-opacity=&quot;0&quot;/>
+      </radialGradient>
+    </defs><g clip-path=&quot;url(#sf)&quot;>
+    <circle cx=&quot;42&quot; cy=&quot;26&quot; r=&quot;1.1&quot; fill=&quot;#fff&quot; opacity=&quot;0.55&quot;/>
+    <circle cx=&quot;140&quot; cy=&quot;50&quot; r=&quot;0.8&quot; fill=&quot;#fff&quot; opacity=&quot;0.4&quot;/>
+    <circle cx=&quot;220&quot; cy=&quot;18&quot; r=&quot;1&quot; fill=&quot;#fff&quot; opacity=&quot;0.65&quot;/>
+    <circle cx=&quot;340&quot; cy=&quot;40&quot; r=&quot;1.3&quot; fill=&quot;#fff&quot; opacity=&quot;0.4&quot;/>
+    <circle cx=&quot;460&quot; cy=&quot;22&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.5&quot;/>
+    <circle cx=&quot;590&quot; cy=&quot;55&quot; r=&quot;1.1&quot; fill=&quot;#fff&quot; opacity=&quot;0.35&quot;/>
+    <circle cx=&quot;672&quot; cy=&quot;30&quot; r=&quot;1&quot; fill=&quot;#fff&quot; opacity=&quot;0.5&quot;/>
+    <circle cx=&quot;85&quot; cy=&quot;75&quot; r=&quot;0.8&quot; fill=&quot;#FF6B35&quot; opacity=&quot;0.45&quot;/>
+    <circle cx=&quot;555&quot; cy=&quot;70&quot; r=&quot;0.9&quot; fill=&quot;#FF0080&quot; opacity=&quot;0.4&quot;/>
+    <circle cx=&quot;180&quot; cy=&quot;92&quot; r=&quot;0.7&quot; fill=&quot;#fff&quot; opacity=&quot;0.3&quot;/>
+    <circle cx=&quot;410&quot; cy=&quot;12&quot; r=&quot;1&quot; fill=&quot;#fff&quot; opacity=&quot;0.45&quot;/>
+    <circle cx=&quot;625&quot; cy=&quot;85&quot; r=&quot;0.8&quot; fill=&quot;#9B00FF&quot; opacity=&quot;0.45&quot;/>
+    <circle cx=&quot;28&quot; cy=&quot;60&quot; r=&quot;0.9&quot; fill=&quot;#fff&quot; opacity=&quot;0.35&quot;/>
+    <circle cx=&quot;695&quot; cy=&quot;68&quot; r=&quot;0.8&quot; fill=&quot;#fff&quot; opacity=&quot;0.3&quot;/>
+
+    <!-- Perspective grid -->
+    <line x1=&quot;360.00&quot; y1=&quot;270.00&quot; x2=&quot;0.00&quot; y2=&quot;385.71&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.3&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;270.00&quot; x2=&quot;80.00&quot;  y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.3&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;270.00&quot; x2=&quot;190.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.3&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;270.00&quot; x2=&quot;300.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.3&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;270.00&quot; x2=&quot;420.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.3&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;270.00&quot; x2=&quot;530.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.3&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;270.00&quot; x2=&quot;640.00&quot; y2=&quot;405.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.3&quot;/>
+    <line x1=&quot;360.00&quot; y1=&quot;270.00&quot; x2=&quot;720.00&quot; y2=&quot;385.71&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.6&quot; opacity=&quot;0.3&quot;/>
+    <line x1=&quot;0.00&quot; y1=&quot;348.00&quot; x2=&quot;720.00&quot; y2=&quot;348.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.5&quot; opacity=&quot;0.22&quot;/>
+    <line x1=&quot;0.00&quot; y1=&quot;370.00&quot; x2=&quot;720.00&quot; y2=&quot;370.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.16&quot;/>
+    <line x1=&quot;0.00&quot; y1=&quot;390.00&quot; x2=&quot;720.00&quot; y2=&quot;390.00&quot; stroke=&quot;#FF0080&quot; stroke-width=&quot;0.4&quot; opacity=&quot;0.1&quot;/>
+
+    <!-- Large sunset -->
+    
+    <rect x=&quot;0&quot; y=&quot;250&quot; width=&quot;720&quot; height=&quot;155&quot; fill=&quot;url(#glow8)&quot;/>
+    <path d=&quot;M 125 405 A 235 118 0 0 1 595 405 Z&quot; fill=&quot;url(#sg8)&quot; opacity=&quot;0.9&quot;//>
+  </g></svg>
+
+  <!-- Main content -->
+  <div style=&quot;position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:90px&quot;>
+    <div style=&quot;font-family:'Bebas Neue',sans-serif;font-size:62px;letter-spacing:7px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:0.95;text-align:center&quot;>CALCULATE SMARTER.</div>
+    <div style=&quot;font-family:'Bebas Neue',sans-serif;font-size:62px;letter-spacing:7px;background:linear-gradient(90deg,#9B00FF,#FF0080,#FF6B35);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:0.95;text-align:center&quot;>WIN FASTER.</div>
+    <!-- Divider -->
+    <div style=&quot;margin-top:16px;width:200px;height:1px;background:linear-gradient(90deg,transparent,#FF0080,transparent)&quot;></div>
+  </div>
+
+  <!-- Bottom command -->
+  <div style=&quot;position:absolute;bottom:18px;left:0;right:0;text-align:center;font-family:'Space Mono',monospace;font-size:10px;color:#FFB8D0;letter-spacing:3px;opacity:0.9&quot;>uv run python main.py</div>
+
+</div>
+</body>
+</html>
+" sandbox="allow-same-origin"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOTAL = 8;
+    let current = 1;
+
+    const frames = document.querySelectorAll('.slide-frame');
+    const counter = document.getElementById('counter');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const scaler = document.getElementById('scaler');
+    const viewport = document.getElementById('viewport');
+
+    function goTo(n) {
+      n = Math.max(1, Math.min(TOTAL, n));
+      if (n === current) return;
+      frames[current - 1].classList.remove('active');
+      current = n;
+      frames[current - 1].classList.add('active');
+      counter.textContent = current + ' / ' + TOTAL;
+      btnPrev.disabled = current === 1;
+      btnNext.disabled = current === TOTAL;
+    }
+
+    function next() { goTo(current + 1); }
+    function prev() { goTo(current - 1); }
+
+    btnPrev.addEventListener('click', prev);
+    btnNext.addEventListener('click', next);
+    btnPrev.disabled = true;
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+      else if (e.key === 'Home') { e.preventDefault(); goTo(1); }
+      else if (e.key === 'End') { e.preventDefault(); goTo(TOTAL); }
+      else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    });
+
+    // Fullscreen
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen();
+      }
+    }
+    document.getElementById('btn-fs').addEventListener('click', toggleFullscreen);
+
+    // Auto-scale to fit viewport (95% fit)
+    function rescale() {
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const slideW = scaler.offsetWidth;
+      const slideH = scaler.offsetHeight;
+      const scale = Math.min(vw / slideW, vh / slideH) * 0.95;
+      scaler.style.transform = 'scale(' + scale + ')';
+    }
+
+    window.addEventListener('resize', rescale);
+    document.addEventListener('fullscreenchange', () => setTimeout(rescale, 100));
+    rescale();
+  </script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class="slide">
+
+  <!-- Background -->
+  <svg style="position:absolute;inset:0;width:720px;height:405px" viewBox="0 0 720 405" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="sf"><rect width="720" height="405"/></clipPath>
+      <linearGradient id="sg6" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#FF6B35"/>
+        <stop offset="50%" stop-color="#FF0080"/>
+        <stop offset="100%" stop-color="#9B00FF"/>
+      </linearGradient>
+      <radialGradient id="glow6" cx="50%" cy="100%" r="50%">
+        <stop offset="0%" stop-color="#FF0080" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="#FF0080" stop-opacity="0"/>
+      </radialGradient>
+    </defs><g clip-path="url(#sf)">
+    <circle cx="48" cy="20" r="0.9" fill="#fff" opacity="0.38"/>
+    <circle cx="660" cy="32" r="0.8" fill="#9B00FF" opacity="0.35"/>
+    
+    <line x1="360.00" y1="358.00" x2="120.00" y2="405.00" stroke="#FF0080" stroke-width="0.4" opacity="0.15"/>
+    <line x1="360.00" y1="358.00" x2="600.00" y2="405.00" stroke="#FF0080" stroke-width="0.4" opacity="0.15"/>
+    <rect x="0" y="368" width="720" height="37" fill="url(#glow6)"/>
+    <path d="M 240 405 A 120 54 0 0 1 480 405 Z" fill="url(#sg6)" opacity="0.6"//>
+  </g></svg>
+
+  <!-- Title -->
+  <div style="position:absolute;top:28px;left:52px;font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:6px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">DAMAGE CALCULATION</div>
+  <div style="position:absolute;top:68px;left:52px;width:616px;height:1px;background:linear-gradient(90deg,#FF6B35,transparent)"></div>
+
+  <!-- Left: Inputs -->
+  <div style="position:absolute;top:86px;left:52px;width:200px">
+    <div style="font-size:9px;color:#FF6B35;letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">Inputs</div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="background:rgba(255,107,53,0.08);border-left:2px solid #FF6B35;padding:5px 8px;font-size:9px;color:#FF6B35">Attacker Pokemon</div>
+      <div style="background:rgba(255,107,53,0.08);border-left:2px solid #FF6B35;padding:5px 8px;font-size:9px;color:#FF6B35">Defender Pokemon</div>
+      <div style="background:rgba(255,0,128,0.08);border-left:2px solid #FF0080;padding:5px 8px;font-size:9px;color:#FF0080">Move Name (optional)</div>
+      <div style="background:rgba(255,0,128,0.08);border-left:2px solid #FF0080;padding:5px 8px;font-size:9px;color:#FF0080">Power  ·  Type  ·  Category</div>
+    </div>
+    <div style="margin-top:14px;font-size:8px;color:#B8A0CC;line-height:1.7">
+      Physical → uses Atk / Def<br>
+      Special  → uses SpA / SpD
+    </div>
+  </div>
+
+  <!-- Right: 3×3 matrix + crit -->
+  <div style="position:absolute;top:86px;left:278px;right:52px">
+    <div style="font-size:9px;color:#FF0080;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px">Damage Matrix</div>
+
+    <!-- Header -->
+    <div style="display:grid;grid-template-columns:90px 1fr 1fr 1fr;gap:0">
+      <div style="padding:4px 6px;font-size:7px;color:#FF6B35;letter-spacing:1px;border-bottom:1px solid rgba(255,0,128,0.3)">Atk ↓ / Def →</div>
+      <div style="padding:4px 6px;text-align:center;font-size:7px;color:#B8A0CC;border-bottom:1px solid rgba(255,0,128,0.3);border-right:1px solid rgba(255,0,128,0.12)">No Invest</div>
+      <div style="padding:4px 6px;text-align:center;font-size:7px;color:#B8A0CC;border-bottom:1px solid rgba(255,0,128,0.3);border-right:1px solid rgba(255,0,128,0.12)">252 Neutral</div>
+      <div style="padding:4px 6px;text-align:center;font-size:7px;color:#B8A0CC;border-bottom:1px solid rgba(255,0,128,0.3)">252 +Def/SpD</div>
+    </div>
+
+    <!-- Row 1: No Invest -->
+    <div style="display:grid;grid-template-columns:90px 1fr 1fr 1fr;border-bottom:1px solid rgba(255,255,255,0.04)">
+      <div style="padding:6px 6px;font-size:8px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.12)">No Invest</div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#fff;border-right:1px solid rgba(255,0,128,0.12)">33–39<br><span style="color:#B8A0CC;font-size:7px">21–25%</span></div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#fff;border-right:1px solid rgba(255,0,128,0.12)">25–30<br><span style="color:#B8A0CC;font-size:7px">16–19%</span></div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#fff">22–27<br><span style="color:#B8A0CC;font-size:7px">14–17%</span></div>
+    </div>
+
+    <!-- Row 2: 252 Neutral -->
+    <div style="display:grid;grid-template-columns:90px 1fr 1fr 1fr;border-bottom:1px solid rgba(255,255,255,0.04)">
+      <div style="padding:6px 6px;font-size:8px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.12)">252 Neutral</div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#fff;border-right:1px solid rgba(255,0,128,0.12)">40–48<br><span style="color:#B8A0CC;font-size:7px">26–31%</span></div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#fff;border-right:1px solid rgba(255,0,128,0.12)">30–36<br><span style="color:#B8A0CC;font-size:7px">19–23%</span></div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#fff">28–33<br><span style="color:#B8A0CC;font-size:7px">18–21%</span></div>
+    </div>
+
+    <!-- Row 3: 252 +Atk/SpA -->
+    <div style="display:grid;grid-template-columns:90px 1fr 1fr 1fr;border-bottom:1px solid rgba(255,0,128,0.3)">
+      <div style="padding:6px 6px;font-size:8px;color:#FF6B35;border-right:1px solid rgba(255,0,128,0.12)">252 +Atk/SpA</div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#EAB308;border-right:1px solid rgba(255,0,128,0.12)">45–53<br><span style="color:#B8A0CC;font-size:7px">29–34%</span></div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#fff;border-right:1px solid rgba(255,0,128,0.12)">34–40<br><span style="color:#B8A0CC;font-size:7px">22–26%</span></div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#fff">30–36<br><span style="color:#B8A0CC;font-size:7px">19–23%</span></div>
+    </div>
+
+    <!-- Crit row -->
+    <div style="display:grid;grid-template-columns:90px 1fr 1fr 1fr;background:rgba(234,179,8,0.06)">
+      <div style="padding:6px 6px;font-size:8px;color:#EAB308;border-right:1px solid rgba(255,0,128,0.12)">252+ Crit</div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#EAB308;border-right:1px solid rgba(255,0,128,0.12)">≤79<br><span style="color:#B8A0CC;font-size:7px">≤51%</span></div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#EAB308;border-right:1px solid rgba(255,0,128,0.12)">≤60<br><span style="color:#B8A0CC;font-size:7px">≤39%</span></div>
+      <div style="padding:6px 6px;text-align:center;font-size:8px;color:#EAB308">≤54<br><span style="color:#B8A0CC;font-size:7px">≤35%</span></div>
+    </div>
+    <div style="margin-top:6px;font-size:8px;color:#B8A0CC;text-align:right">Example: Dragapult Pyro Ball → Cinderace</div>
+  </div>
+
+  <!-- Color key -->
+  <div style="position:absolute;bottom:28px;left:52px;display:flex;gap:16px;align-items:center">
+    <span style="font-size:9px;color:#22C55E">■ OHKO (100%+)</span>
+    <span style="font-size:9px;color:#EAB308">■ 2HKO range (50%+)</span>
+    <span style="font-size:9px;color:#EAB308">★ Crit row</span>
+  </div>
+
+</div>
+</body>
+</html>

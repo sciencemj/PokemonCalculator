@@ -8,3 +8,11 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Node (slides-grab tooling)
+node_modules/
+package-lock.json
+package.json
+
+# macOS
+.DS_Store

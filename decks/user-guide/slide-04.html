@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class="slide">
+
+  <!-- Background -->
+  <svg style="position:absolute;inset:0;width:720px;height:405px" viewBox="0 0 720 405" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="sf"><rect width="720" height="405"/></clipPath>
+      <linearGradient id="sg4" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#FF6B35"/>
+        <stop offset="50%" stop-color="#FF0080"/>
+        <stop offset="100%" stop-color="#9B00FF"/>
+      </linearGradient>
+      <radialGradient id="glow4" cx="50%" cy="100%" r="50%">
+        <stop offset="0%" stop-color="#FF0080" stop-opacity="0.25"/>
+        <stop offset="100%" stop-color="#FF0080" stop-opacity="0"/>
+      </radialGradient>
+    </defs><g clip-path="url(#sf)">
+    <circle cx="60" cy="20" r="0.9" fill="#fff" opacity="0.4"/>
+    <circle cx="650" cy="35" r="1" fill="#fff" opacity="0.35"/>
+    
+    <line x1="360.00" y1="350.00" x2="100.00" y2="405.00" stroke="#FF0080" stroke-width="0.4" opacity="0.18"/>
+    <line x1="360.00" y1="350.00" x2="620.00" y2="405.00" stroke="#FF0080" stroke-width="0.4" opacity="0.18"/>
+    <rect x="0" y="365" width="720" height="40" fill="url(#glow4)"/>
+    <path d="M 230 405 A 130 58 0 0 1 490 405 Z" fill="url(#sg4)" opacity="0.65"//>
+  </g></svg>
+
+  <!-- Title -->
+  <div style="position:absolute;top:28px;left:52px;font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:6px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">SPEED COMPARISON</div>
+  <div style="position:absolute;top:68px;left:52px;width:616px;height:1px;background:linear-gradient(90deg,#FF6B35,transparent)"></div>
+
+  <!-- Left: scenario list -->
+  <div style="position:absolute;top:88px;left:52px;width:300px">
+    <div style="font-size:9px;color:#FF6B35;letter-spacing:3px;text-transform:uppercase;margin-bottom:12px">5 Scenarios (Lv. 50)</div>
+
+    <!-- Scenario rows -->
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:8px;height:8px;border-radius:50%;background:#FF6B35;flex-shrink:0"></div>
+        <div style="font-size:10px;color:#fff">Max Speed + Scarf</div>
+        <div style="font-size:9px;color:#B8A0CC;margin-left:auto">+Spe · 252EV · Scarf</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:8px;height:8px;border-radius:50%;background:#FF0080;flex-shrink:0"></div>
+        <div style="font-size:10px;color:#fff">Max Speed</div>
+        <div style="font-size:9px;color:#B8A0CC;margin-left:auto">+Spe · 252EV</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:8px;height:8px;border-radius:50%;background:#9B00FF;flex-shrink:0"></div>
+        <div style="font-size:10px;color:#fff">Neutral Max</div>
+        <div style="font-size:9px;color:#B8A0CC;margin-left:auto">Neutral · 252EV</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:8px;height:8px;border-radius:50%;background:#7040A0;flex-shrink:0"></div>
+        <div style="font-size:10px;color:#fff">No Investment</div>
+        <div style="font-size:9px;color:#B8A0CC;margin-left:auto">Neutral · 0EV</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:8px;height:8px;border-radius:50%;background:#3A2060;flex-shrink:0"></div>
+        <div style="font-size:10px;color:#B8A0CC">Min Speed</div>
+        <div style="font-size:9px;color:#B8A0CC;margin-left:auto">−Spe · 0EV</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: color key + mini table example -->
+  <div style="position:absolute;top:88px;left:390px;width:280px">
+    <div style="font-size:9px;color:#FF6B35;letter-spacing:3px;text-transform:uppercase;margin-bottom:12px">Color Coding</div>
+
+    <!-- Color legend -->
+    <div style="display:flex;gap:16px;margin-bottom:18px">
+      <div style="display:flex;align-items:center;gap:6px">
+        <div style="width:10px;height:10px;background:#22C55E;border-radius:2px"></div>
+        <div style="font-size:10px;color:#B8A0CC">Faster</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <div style="width:10px;height:10px;background:#EF4444;border-radius:2px"></div>
+        <div style="font-size:10px;color:#B8A0CC">Slower</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <div style="width:10px;height:10px;background:#EAB308;border-radius:2px"></div>
+        <div style="font-size:10px;color:#B8A0CC">Tie</div>
+      </div>
+    </div>
+
+    <!-- Mini table mockup -->
+    <div style="font-size:9px;background:rgba(255,0,128,0.06);border:1px solid rgba(255,0,128,0.25);border-radius:3px;overflow:hidden">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid rgba(255,0,128,0.2)">
+        <div style="padding:5px 8px;font-size:8px;color:#FF6B35;border-right:1px solid rgba(255,0,128,0.2)">Scenario</div>
+        <div style="padding:5px 8px;font-size:8px;color:#B8A0CC;text-align:center;border-right:1px solid rgba(255,0,128,0.2)">Dragapult</div>
+        <div style="padding:5px 8px;font-size:8px;color:#B8A0CC;text-align:center">Garchomp</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid rgba(255,0,128,0.15)">
+        <div style="padding:5px 8px;font-size:8px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.2)">Max+Scarf</div>
+        <div style="padding:5px 8px;font-size:9px;color:#22C55E;text-align:center;font-weight:700;border-right:1px solid rgba(255,0,128,0.2)">319</div>
+        <div style="padding:5px 8px;font-size:9px;color:#EF4444;text-align:center">253</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid rgba(255,0,128,0.15)">
+        <div style="padding:5px 8px;font-size:8px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.2)">Max Speed</div>
+        <div style="padding:5px 8px;font-size:9px;color:#22C55E;text-align:center;font-weight:700;border-right:1px solid rgba(255,0,128,0.2)">213</div>
+        <div style="padding:5px 8px;font-size:9px;color:#EF4444;text-align:center">169</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr">
+        <div style="padding:5px 8px;font-size:8px;color:#B8A0CC;border-right:1px solid rgba(255,0,128,0.2)">No Invest</div>
+        <div style="padding:5px 8px;font-size:9px;color:#22C55E;text-align:center;font-weight:700;border-right:1px solid rgba(255,0,128,0.2)">162</div>
+        <div style="padding:5px 8px;font-size:9px;color:#EF4444;text-align:center">122</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

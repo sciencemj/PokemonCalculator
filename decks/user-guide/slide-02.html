@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class="slide">
+
+  <!-- Background: stars + mini sunset -->
+  <svg style="position:absolute;inset:0;width:720px;height:405px" viewBox="0 0 720 405" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="sf"><rect width="720" height="405"/></clipPath>
+      <linearGradient id="sg2" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#FF6B35"/>
+        <stop offset="50%" stop-color="#FF0080"/>
+        <stop offset="100%" stop-color="#9B00FF"/>
+      </linearGradient>
+      <radialGradient id="glow2" cx="50%" cy="100%" r="50%">
+        <stop offset="0%" stop-color="#FF0080" stop-opacity="0.3"/>
+        <stop offset="100%" stop-color="#FF0080" stop-opacity="0"/>
+      </radialGradient>
+    </defs><g clip-path="url(#sf)">
+    <circle cx="55" cy="24" r="0.9" fill="#fff" opacity="0.4"/>
+    <circle cx="300" cy="18" r="0.8" fill="#fff" opacity="0.35"/>
+    <circle cx="600" cy="30" r="1" fill="#fff" opacity="0.4"/>
+    <circle cx="680" cy="60" r="0.7" fill="#FF0080" opacity="0.35"/>
+    
+    <line x1="360.00" y1="340.00" x2="0.00"   y2="405.00" stroke="#FF0080" stroke-width="0.5" opacity="0.2"/>
+    <line x1="360.00" y1="340.00" x2="180.00" y2="405.00" stroke="#FF0080" stroke-width="0.5" opacity="0.2"/>
+    <line x1="360.00" y1="340.00" x2="540.00" y2="405.00" stroke="#FF0080" stroke-width="0.5" opacity="0.2"/>
+    <line x1="360.00" y1="340.00" x2="720.00" y2="405.00" stroke="#FF0080" stroke-width="0.5" opacity="0.2"/>
+    <line x1="0.00" y1="390.00" x2="720.00" y2="390.00" stroke="#FF0080" stroke-width="0.4" opacity="0.15"/>
+    <rect x="0" y="350" width="720" height="55" fill="url(#glow2)"/>
+    <path d="M 210 405 A 150 68 0 0 1 510 405 Z" fill="url(#sg2)" opacity="0.7"//>
+  </g></svg>
+
+  <!-- Title -->
+  <div style="position:absolute;top:28px;left:52px;font-family:'Bebas Neue',sans-serif;font-size:38px;letter-spacing:6px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">GETTING STARTED</div>
+  <div style="position:absolute;top:68px;left:52px;width:616px;height:1px;background:linear-gradient(90deg,#FF6B35,transparent)"></div>
+
+  <!-- Left column: prerequisites -->
+  <div style="position:absolute;top:90px;left:52px;width:260px">
+    <div style="font-size:9px;color:#FF6B35;letter-spacing:3px;text-transform:uppercase;margin-bottom:10px">Prerequisites</div>
+    <div style="font-size:11px;color:#B8A0CC;line-height:1.9">
+      <span style="color:#FF0080">▸</span> Python 3.14+<br>
+      <span style="color:#FF0080">▸</span> uv (package manager)<br>
+      <span style="color:#FF0080">▸</span> Ollama <span style="color:#B8A0CC;font-size:9px">(optional, for AI)</span>
+    </div>
+
+    <div style="font-size:9px;color:#FF6B35;letter-spacing:3px;text-transform:uppercase;margin-top:22px;margin-bottom:10px">Optional Flags</div>
+    <div style="font-size:10px;color:#B8A0CC;line-height:1.9">
+      <span style="color:#9B00FF">--level</span> 100<br>
+      <span style="color:#9B00FF">--llm</span> ollama<br>
+      <span style="color:#9B00FF">--llm</span> none<br>
+      <span style="color:#9B00FF">--scrape</span>
+    </div>
+  </div>
+
+  <!-- Right column: commands -->
+  <div style="position:absolute;top:90px;left:340px;width:330px">
+    <div style="font-size:9px;color:#FF6B35;letter-spacing:3px;text-transform:uppercase;margin-bottom:10px">Install &amp; Run</div>
+
+    <div style="background:rgba(255,0,128,0.08);border-left:2px solid #FF6B35;padding:8px 12px;margin-bottom:8px;font-size:10px;color:#FF6B35;border-radius:0 2px 2px 0">
+      <span style="color:#B8A0CC;font-size:9px"># install dependencies</span><br>
+      $ uv sync
+    </div>
+
+    <div style="background:rgba(255,0,128,0.08);border-left:2px solid #FF0080;padding:8px 12px;margin-bottom:8px;font-size:10px;color:#FF6B35;border-radius:0 2px 2px 0">
+      <span style="color:#B8A0CC;font-size:9px"># launch the calculator</span><br>
+      $ uv run python main.py
+    </div>
+
+    <div style="background:rgba(155,0,255,0.08);border-left:2px solid #9B00FF;padding:8px 12px;font-size:10px;color:#B8A0CC;border-radius:0 2px 2px 0">
+      <span style="color:#B8A0CC;font-size:9px"># re-scrape Pokemon data</span><br>
+      <span style="color:#9B00FF">$ uv run python main.py --scrape</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

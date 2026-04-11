@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:720px;height:405px;overflow:hidden}
+.slide{width:720px;height:405px;background:#0A0014;position:relative;overflow:hidden;font-family:'Space Mono',monospace;color:#fff}
+</style>
+</head>
+<body>
+<div class="slide">
+
+  <!-- Stars -->
+  <svg style="position:absolute;inset:0;width:720px;height:405px" viewBox="0 0 720 405" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="sf"><rect width="720" height="405"/></clipPath>
+      <linearGradient id="sg1" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#FF6B35"/>
+        <stop offset="50%" stop-color="#FF0080"/>
+        <stop offset="100%" stop-color="#9B00FF"/>
+      </linearGradient>
+      <radialGradient id="glow1" cx="50%" cy="100%" r="55%">
+        <stop offset="0%" stop-color="#FF0080" stop-opacity="0.5"/>
+        <stop offset="100%" stop-color="#FF0080" stop-opacity="0"/>
+      </radialGradient>
+    </defs><g clip-path="url(#sf)">
+    <circle cx="45" cy="28" r="1.2" fill="#fff" opacity="0.6"/>
+    <circle cx="130" cy="52" r="0.8" fill="#fff" opacity="0.4"/>
+    <circle cx="210" cy="18" r="1" fill="#fff" opacity="0.7"/>
+    <circle cx="330" cy="42" r="1.4" fill="#fff" opacity="0.45"/>
+    <circle cx="455" cy="22" r="0.9" fill="#fff" opacity="0.55"/>
+    <circle cx="585" cy="58" r="1.2" fill="#fff" opacity="0.35"/>
+    <circle cx="668" cy="33" r="1" fill="#fff" opacity="0.5"/>
+    <circle cx="88" cy="78" r="0.8" fill="#FF6B35" opacity="0.5"/>
+    <circle cx="545" cy="72" r="0.9" fill="#FF0080" opacity="0.45"/>
+    <circle cx="175" cy="95" r="0.7" fill="#fff" opacity="0.3"/>
+    <circle cx="400" cy="14" r="1.1" fill="#fff" opacity="0.5"/>
+    <circle cx="620" cy="88" r="0.8" fill="#9B00FF" opacity="0.5"/>
+    <circle cx="30" cy="62" r="1" fill="#fff" opacity="0.4"/>
+    <circle cx="690" cy="70" r="0.9" fill="#fff" opacity="0.35"/>
+    <circle cx="260" cy="38" r="0.8" fill="#FF0080" opacity="0.35"/>
+
+    <!-- Perspective grid lines converging to horizon -->
+    <line x1="360.00" y1="295.00" x2="0.00" y2="389.29" stroke="#FF0080" stroke-width="0.6" opacity="0.28"/>
+    <line x1="360.00" y1="295.00" x2="80.00"  y2="405.00" stroke="#FF0080" stroke-width="0.6" opacity="0.28"/>
+    <line x1="360.00" y1="295.00" x2="190.00" y2="405.00" stroke="#FF0080" stroke-width="0.6" opacity="0.28"/>
+    <line x1="360.00" y1="295.00" x2="300.00" y2="405.00" stroke="#FF0080" stroke-width="0.6" opacity="0.28"/>
+    <line x1="360.00" y1="295.00" x2="420.00" y2="405.00" stroke="#FF0080" stroke-width="0.6" opacity="0.28"/>
+    <line x1="360.00" y1="295.00" x2="530.00" y2="405.00" stroke="#FF0080" stroke-width="0.6" opacity="0.28"/>
+    <line x1="360.00" y1="295.00" x2="640.00" y2="405.00" stroke="#FF0080" stroke-width="0.6" opacity="0.28"/>
+    <line x1="360.00" y1="295.00" x2="720.00" y2="389.29" stroke="#FF0080" stroke-width="0.6" opacity="0.28"/>
+    <!-- Horizontal scanlines -->
+    <line x1="0.00" y1="355.00" x2="720.00" y2="355.00" stroke="#FF0080" stroke-width="0.5" opacity="0.2"/>
+    <line x1="0.00" y1="375.00" x2="720.00" y2="375.00" stroke="#FF0080" stroke-width="0.5" opacity="0.14"/>
+    <line x1="0.00" y1="392.00" x2="720.00" y2="392.00" stroke="#FF0080" stroke-width="0.5" opacity="0.1"/>
+
+    <!-- Sunset semicircle -->
+    
+    <rect x="0" y="280" width="720" height="125" fill="url(#glow1)"/>
+    <path d="M 140 405 A 220 112 0 0 1 580 405 Z" fill="url(#sg1)" opacity="0.88"//>
+  </g></svg>
+
+  <!-- Main content -->
+  <div style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:80px">
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:70px;letter-spacing:8px;background:linear-gradient(90deg,#FF6B35,#FF0080,#9B00FF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:0.95;text-align:center">POKEMON<br>CALCULATOR</div>
+    <div style="margin-top:18px;font-family:'Space Mono',monospace;font-size:11px;color:#FFB8D0;letter-spacing:4px;text-transform:uppercase;text-align:center">Speed &amp; Damage · Competitive Play</div>
+    <!-- Decorative divider -->
+    <div style="margin-top:14px;width:180px;height:1px;background:linear-gradient(90deg,transparent,#FF0080,transparent)"></div>
+  </div>
+
+  <!-- Bottom label -->
+  <div style="position:absolute;bottom:18px;left:0;right:0;text-align:center;font-family:'Space Mono',monospace;font-size:9px;color:#9B00FF;letter-spacing:3px;opacity:0.8">uv run python main.py</div>
+
+</div>
+</body>
+</html>
