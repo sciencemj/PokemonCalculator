@@ -19,8 +19,8 @@ TYPE_CHART: dict[str, dict[str, float]] = {
     "Grass":    {"Fire": 0.5, "Water": 2.0, "Grass": 0.5, "Poison": 0.5,
                  "Ground": 2.0, "Flying": 0.5, "Bug": 0.5, "Rock": 2.0,
                  "Dragon": 0.5, "Steel": 0.5},
-    "Ice":      {"Water": 0.5, "Grass": 2.0, "Ice": 0.5, "Ground": 2.0,
-                 "Flying": 2.0, "Dragon": 2.0, "Steel": 0.5},
+    "Ice":      {"Fire": 0.5, "Water": 0.5, "Grass": 2.0, "Ice": 0.5,
+                 "Ground": 2.0, "Flying": 2.0, "Dragon": 2.0, "Steel": 0.5},
     "Fighting": {"Normal": 2.0, "Ice": 2.0, "Poison": 0.5, "Flying": 0.5,
                  "Psychic": 0.5, "Bug": 0.5, "Rock": 2.0, "Ghost": 0.0,
                  "Dark": 2.0, "Steel": 2.0, "Fairy": 0.5},
@@ -32,19 +32,17 @@ TYPE_CHART: dict[str, dict[str, float]] = {
                  "Bug": 2.0, "Rock": 0.5, "Steel": 0.5},
     "Psychic":  {"Fighting": 2.0, "Poison": 2.0, "Psychic": 0.5,
                  "Dark": 0.0, "Steel": 0.5},
-    "Bug":      {"Fire": 0.5, "Grass": 2.0, "Fighting": 0.5, "Flying": 0.5,
-                 "Psychic": 2.0, "Ghost": 0.5, "Dark": 2.0, "Steel": 0.5,
-                 "Fairy": 0.5},
+    "Bug":      {"Fire": 0.5, "Grass": 2.0, "Fighting": 0.5, "Poison": 0.5,
+                 "Flying": 0.5, "Psychic": 2.0, "Ghost": 0.5, "Dark": 2.0,
+                 "Steel": 0.5, "Fairy": 0.5},
     "Rock":     {"Fire": 2.0, "Ice": 2.0, "Fighting": 0.5, "Ground": 0.5,
                  "Flying": 2.0, "Bug": 2.0, "Steel": 0.5},
     "Ghost":    {"Normal": 0.0, "Psychic": 2.0, "Ghost": 2.0, "Dark": 0.5},
     "Dragon":   {"Dragon": 2.0, "Steel": 0.5, "Fairy": 0.0},
     "Dark":     {"Fighting": 0.5, "Psychic": 2.0, "Ghost": 2.0,
                  "Dark": 0.5, "Fairy": 0.5},
-    "Steel":    {"Normal": 0.5, "Fire": 0.5, "Water": 0.5, "Electric": 0.5,
-                 "Grass": 0.5, "Ice": 2.0, "Poison": 0.0, "Psychic": 0.5,
-                 "Bug": 0.5, "Rock": 2.0, "Dragon": 0.5, "Dark": 0.5,
-                 "Ghost": 0.5, "Steel": 0.5, "Fairy": 2.0},
+    "Steel":    {"Fire": 0.5, "Water": 0.5, "Electric": 0.5, "Ice": 2.0,
+                 "Rock": 2.0, "Steel": 0.5, "Fairy": 2.0},
     "Fairy":    {"Fire": 0.5, "Fighting": 2.0, "Poison": 0.5,
                  "Dragon": 2.0, "Dark": 2.0, "Steel": 0.5},
 }
@@ -68,6 +66,9 @@ class Move:
     type_: str
     category: str   # "Physical" or "Special"
     name: str = ""
+    name_ko: str = ""        # localized Korean name for display
+    hits: int = 1            # number of strikes per use (연속기); 1 for single-hit
+    hits_label: str = ""     # human label e.g. "2~5회 연속 (3회 가정)"
 
 
 @dataclasses.dataclass
@@ -165,19 +166,28 @@ def calc_damage(
         ) + 2
     )
 
-    # Apply STAB then effectiveness with sequential floors (game-accurate order)
+    # Apply STAB then effectiveness with sequential floors (game-accurate order).
+    # The random roll (0.85–1.00) is applied to the BASE damage FIRST, then STAB,
+    # then type — matching the cartridge / Pokemon Showdown order. Deriving the
+    # low roll from the final number (floor(after_eff * 0.85)) is off by ±1.
     stab_val = 1.5 if stab else 1.0
-    after_stab = math.floor(base * stab_val)
-    after_eff = math.floor(after_stab * effectiveness)
 
-    # Random roll range: 0.85–1.00
-    min_dmg = math.floor(after_eff * 0.85)
-    max_dmg = after_eff
+    def _roll(factor: float) -> int:
+        rolled = math.floor(base * factor)
+        return math.floor(math.floor(rolled * stab_val) * effectiveness)
+
+    # Multi-hit (연속기): each strike is calculated independently, so the total
+    # is per-hit damage times the number of hits (min/max bound each roll).
+    hits = move.hits if move.hits >= 1 else 1
+    per_hit_max = _roll(1.0)
+    per_hit_min = _roll(0.85)
+    max_dmg = per_hit_max * hits
+    min_dmg = per_hit_min * hits
 
     min_pct = round(min_dmg / defender_hp * 100, 1)
     max_pct = round(max_dmg / defender_hp * 100, 1)
 
-    crit_max = math.floor(max_dmg * 1.5)
+    crit_max = math.floor(per_hit_max * 1.5) * hits
     crit_max_pct = round(crit_max / defender_hp * 100, 1)
 
     return DamageRange(
@@ -195,9 +205,11 @@ def generate_damage_matrix(
     defender: Pokemon,
     move: Move,
     level: int = 50,
+    effectiveness: float | None = None,
 ) -> DamageMatrix:
     stab = move.type_ in (attacker.type1, attacker.type2)
-    effectiveness = get_effectiveness(move.type_, defender.type1, defender.type2)
+    if effectiveness is None:
+        effectiveness = get_effectiveness(move.type_, defender.type1, defender.type2)
 
     # HP does not depend on Def/SpD EV — compute once per scenario (all equal)
     defender_hps = [calc_hp(defender.hp, level=level) for _ in DEFENDER_SCENARIOS]
@@ -236,3 +248,32 @@ def generate_damage_matrix(
         cells=cells,
         defender_hps=defender_hps,
     )
+
+
+# ---------------------------------------------------------------------------
+# KO determination
+# ---------------------------------------------------------------------------
+@dataclasses.dataclass
+class KOResult:
+    guaranteed_hits: int | None   # min hits to KO at the MINIMUM (0.85) roll every time; None if min_dmg <= 0
+    best_hits: int | None         # min hits at the MAXIMUM roll every time; None if max_dmg <= 0 (immune/no damage)
+    label: str                    # Korean human-readable verdict
+
+
+def ko_result(min_dmg: int, max_dmg: int, hp: int) -> KOResult:
+    if max_dmg <= 0:
+        return KOResult(None, None, "데미지 없음 (무효)")
+
+    best = math.ceil(hp / max_dmg)
+    guaranteed = math.ceil(hp / min_dmg) if min_dmg > 0 else None
+
+    if guaranteed == 1:
+        label = "확정 1타 (OHKO)"
+    elif guaranteed is not None and guaranteed == best:
+        label = f"확정 {guaranteed}타 ({guaranteed}HKO)"
+    elif guaranteed is not None:
+        label = f"{best}~{guaranteed}타 (난수 {best}타)"
+    else:
+        label = f"최소 {best}타 (난수)"
+
+    return KOResult(guaranteed_hits=guaranteed, best_hits=best, label=label)

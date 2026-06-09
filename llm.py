@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from speed import SpeedComparison
     from damage import DamageMatrix
+    from faceoff import FaceoffResult
 
 
 def build_prompt(comp: SpeedComparison) -> str:
@@ -103,6 +104,47 @@ def build_damage_prompt(matrix: DamageMatrix) -> str:
     return "\n".join(lines)
 
 
+def build_faceoff_prompt(result: "FaceoffResult") -> str:
+    a, b = result.pokemon_a, result.pokemon_b
+    lines = [
+        "You are a competitive Pokemon analyst. Analyze this 1v1 face-off:",
+        "",
+        f"Pokemon A: {a.display_name} (Type {a.type1}/{a.type2 or '-'}, "
+        f"Spe {a.spe}, abilities {result.abilities_a or '-'})",
+        f"Pokemon B: {b.display_name} (Type {b.type1}/{b.type2 or '-'}, "
+        f"Spe {b.spe}, abilities {result.abilities_b or '-'})",
+        f"Level: {result.level}",
+        f"Speed: A={result.speed_a}, B={result.speed_b}, first strike = {result.first}",
+        f"Engine verdict: winner = {result.winner}",
+        "",
+    ]
+
+    for label, d in (("A->B", result.a_to_b), ("B->A", result.b_to_a)):
+        if d.choice is None:
+            lines.append(f"{label}: no usable damaging move found")
+            continue
+        c = d.choice
+        ko = d.rep_ko.label if d.rep_ko else "-"
+        immune = f" (immune via {c.immune_ability})" if c.immune_ability else ""
+        lines.append(
+            f"{label}: {d.attacker.display_name} uses {c.move.name} "
+            f"[{c.move.type_} {c.move.category} pow {c.move.power}] "
+            f"STAB={'Y' if c.stab else 'N'} eff={c.effectiveness}x{immune} "
+            f"-> representative KO: {ko}"
+        )
+
+    lines.extend([
+        "",
+        "Assumptions: " + " ".join(result.assumptions),
+        "",
+        "Provide a concise analysis (3-5 sentences): who wins and why, the role "
+        "of speed and abilities (e.g. Levitate-style immunities), and one piece "
+        "of competitive advice. Note that each side's move is a single heuristic "
+        "pick (highest STAB x power x type-effectiveness), not a full moveset.",
+    ])
+    return "\n".join(lines)
+
+
 async def _call_gemini(prompt: str) -> str:
     from google import genai
 
@@ -127,12 +169,18 @@ async def _call_ollama(prompt: str) -> str:
 
 
 async def analyze(
-    result: SpeedComparison | DamageMatrix,
+    result: "SpeedComparison | DamageMatrix | FaceoffResult",
     provider: str | None = None,
 ) -> str | None:
     from speed import SpeedComparison
+    from faceoff import FaceoffResult
 
-    prompt = build_prompt(result) if isinstance(result, SpeedComparison) else build_damage_prompt(result)
+    if isinstance(result, SpeedComparison):
+        prompt = build_prompt(result)
+    elif isinstance(result, FaceoffResult):
+        prompt = build_faceoff_prompt(result)
+    else:
+        prompt = build_damage_prompt(result)
 
     if provider is None:
         provider = "gemini" if os.environ.get("GEMINI_API_KEY") else "ollama"

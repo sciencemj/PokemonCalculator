@@ -16,3 +16,9 @@ package.json
 
 # macOS
 .DS_Store
+
+# Regenerable API cache (PokeAPI move/species data)
+data/cache/
+
+# pytest
+.pytest_cache/

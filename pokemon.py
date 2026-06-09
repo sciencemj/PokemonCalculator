@@ -1,11 +1,88 @@
 import csv
 import dataclasses
 import os
+import re
 
 from rapidfuzz import process, fuzz
 
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
+
+
+def _slugify(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+# CSV form vocabulary -> PokeAPI slug vocabulary (e.g. "Alolan Raichu" is
+# "raichu-alola" on PokeAPI, and "Therian Forme" drops the "forme" word).
+_FORM_ALIASES = {
+    "alolan": "alola",
+    "galarian": "galar",
+    "hisuian": "hisui",
+    "paldean": "paldea",
+}
+_FORM_DROP = {"forme", "form"}
+
+
+def _normalize_form_word(word: str) -> str | None:
+    """Map a CSV form word to PokeAPI vocabulary, or None to drop it."""
+    lw = word.lower()
+    if lw in _FORM_DROP:
+        return None
+    return _FORM_ALIASES.get(lw, word)
+
+
+def _extra_form_words(name: str, form: str) -> list[str]:
+    """Form words not already present in the base name (e.g. ['Wash'])."""
+    name_words = {w.lower() for w in name.split()}
+    return [w for w in form.split() if w.lower() not in name_words]
+
+
+def pokeapi_form_slug(name: str, form: str) -> str:
+    """Canonical PokeAPI slug for a species/form.
+
+    e.g. ("Garchomp", "") -> "garchomp", ("Rotom", "Wash Rotom") -> "rotom-wash",
+    ("Raichu", "Alolan Raichu") -> "raichu-alola", ("Landorus", "Therian Forme")
+    -> "landorus-therian".
+    """
+    base = _slugify(name)
+    if not form:
+        return base
+    norm = [nw for w in _extra_form_words(name, form)
+            if (nw := _normalize_form_word(w)) is not None]
+    if norm:
+        return _slugify(name + " " + " ".join(norm))
+    return base
+
+
+def form_slugs(name: str, form: str) -> list[str]:
+    """Return de-duplicated, lowercase, hyphenated slug keys for a Pokemon.
+
+    Always includes slugify(name). When ``form`` is non-empty, also includes
+    the base name plus the "extra" form words in BOTH the raw CSV spelling
+    (e.g. "raichu-alolan") and the normalized PokeAPI spelling (e.g.
+    "raichu-alola"), then the full name+form and the form alone — so a user can
+    type either spelling and the lookup still resolves.
+    """
+    slugs: list[str] = [_slugify(name)]
+
+    if form:
+        extra = _extra_form_words(name, form)
+        norm_extra = [nw for w in extra if (nw := _normalize_form_word(w)) is not None]
+        if extra:
+            slugs.append(_slugify(name + " " + " ".join(extra)))
+        if norm_extra and norm_extra != extra:
+            slugs.append(_slugify(name + " " + " ".join(norm_extra)))
+        slugs.append(_slugify(name + " " + form))
+        slugs.append(_slugify(form))
+
+    seen: set[str] = set()
+    result: list[str] = []
+    for slug in slugs:
+        if slug and slug not in seen:
+            seen.add(slug)
+            result.append(slug)
+    return result
 
 
 @dataclasses.dataclass
@@ -90,6 +167,12 @@ class PokemonDatabase:
             base_key = p.name.lower()
             if base_key not in self._name_map:
                 self._name_map[base_key] = p
+
+            # Map by Showdown-style hyphenated slugs (do not overwrite existing
+            # keys, so base-form precedence above is preserved).
+            for slug in form_slugs(p.name, p.form):
+                if slug not in self._name_map:
+                    self._name_map[slug] = p
 
             # Map by Korean name
             if p.korean:
