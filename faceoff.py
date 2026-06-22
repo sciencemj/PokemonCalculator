@@ -102,11 +102,13 @@ def _expected_hits(min_hits: int, max_hits: int) -> int:
 
 
 def _hits_label(min_hits: int, max_hits: int, effective: int) -> str:
+    from i18n import t
+
     if max_hits <= 1:
         return ""
     if min_hits == max_hits:
-        return f"{min_hits}회 연속"
-    return f"{min_hits}~{max_hits}회 연속 ({effective}회 가정)"
+        return t("hits_fixed", n=min_hits)
+    return t("hits_var", min=min_hits, max=max_hits, eff=effective)
 
 
 def score_move(
@@ -230,16 +232,17 @@ def _label(pokemon: Pokemon, key: str) -> str:
 
 def _verdict(result_a: Pokemon, result_b: Pokemon, a_to_b: DirectionResult,
              b_to_a: DirectionResult, first: str, winner: str) -> str:
-    a_ko = a_to_b.rep_ko.label if a_to_b.rep_ko else "데미지 없음"
-    b_ko = b_to_a.rep_ko.label if b_to_a.rep_ko else "데미지 없음"
-    first_name = {"A": result_a.display_name, "B": result_b.display_name, "Tie": "동시(스피드 동률)"}[first]
+    from i18n import t, disp
+
+    a_ko = a_to_b.rep_ko.label if a_to_b.rep_ko else t("no_dmg_short")
+    b_ko = b_to_a.rep_ko.label if b_to_a.rep_ko else t("no_dmg_short")
+    a_name, b_name = disp(result_a), disp(result_b)
+    first_name = {"A": a_name, "B": b_name, "Tie": t("first_tie")}[first]
     if winner == "Tie":
-        return (f"판정 불가/무승부 — 선공: {first_name}. "
-                f"{result_a.display_name}: {a_ko} / {result_b.display_name}: {b_ko}")
-    win_name = result_a.display_name if winner == "A" else result_b.display_name
-    return (f"{win_name} 우세 — 선공: {first_name}. "
-            f"{result_a.display_name}→{result_b.display_name}: {a_ko} / "
-            f"{result_b.display_name}→{result_a.display_name}: {b_ko}")
+        return t("verdict_tie", first=first_name, a=a_name, ako=a_ko, b=b_name, bko=b_ko)
+    win_name = a_name if winner == "A" else b_name
+    return t("verdict_win", win=win_name, first=first_name,
+             a=a_name, b=b_name, ako=a_ko, bko=b_ko)
 
 
 def simulate(
@@ -277,10 +280,12 @@ def simulate(
     winner = decide_winner(a_hits, b_hits, first)
     verdict = _verdict(pokemon_a, pokemon_b, a_to_b, b_to_a, first, winner)
 
+    from i18n import t
+
     assumptions = [
-        f"레벨 {level}, 양쪽 최대공격 가정(252 EV / +성격, 방어 투자 0), 스피드는 252/+성격 최속.",
-        "기술은 PokéAPI 습득기 중 상대에게 STAB·위력·타입상성(특성면역 반영)이 가장 높은 공격기 1개를 자동 선택.",
-        "선공은 순수 스피드 비교(우선도 기술/트릭룸/도구 미반영). 확정 N타는 최소 난수(0.85) 기준.",
+        t("assume_spread", level=level),
+        t("assume_move"),
+        t("assume_first"),
     ]
 
     return FaceoffResult(

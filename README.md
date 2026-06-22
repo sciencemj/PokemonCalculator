@@ -2,8 +2,10 @@
 
 A Rich-powered terminal (TUI) tool for competitive Pokémon analysis: speed
 comparison, damage calculation, and full 1v1 face-off simulation — each with
-optional LLM commentary. Accepts English **or** Korean names (with typo
-correction) and prints move names in Korean.
+optional LLM commentary. **Fully bilingual (English / 한국어)**: pick a UI
+language at startup or with `--lang`, and the whole interface — menus, prompts,
+tables, KO verdicts, face-off rationale, and even the AI commentary — renders in
+that language. Accepts English **or** Korean names (with typo correction).
 
 ## Features
 
@@ -32,6 +34,8 @@ uv sync
 uv run python main.py
 
 # Options
+uv run python main.py --lang en     # English UI (skip the startup prompt)
+uv run python main.py --lang ko      # Korean UI
 uv run python main.py --level 100   # Level 100 (default 50)
 uv run python main.py --llm gemini  # Force Gemini (needs GEMINI_API_KEY)
 uv run python main.py --llm ollama  # Force Ollama (needs `ollama pull gemma4:e2b`)
@@ -42,8 +46,14 @@ uv run python main.py --scrape      # Re-scrape base stats + Korean names
 uv run pytest -q
 ```
 
+On launch (without `--lang`) you'll be asked to choose **English / 한국어**.
 At the menu pick `1` (speed), `2` (damage), or `3` (face-off). Type `q` /
 Ctrl-C at a name prompt to cancel back to the menu.
+
+> **Languages** — all user-facing strings live in `i18n.py` (a `{key: {en, ko}}`
+> catalog) and render via `i18n.t(...)`; `i18n.disp(pokemon)` shows the name in
+> the active language. Competitive jargon (No Invest, 252 +Atk, Max Speed, STAB)
+> stays English in both modes on purpose. Default language is Korean.
 
 ## How the face-off works
 

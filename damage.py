@@ -261,19 +261,21 @@ class KOResult:
 
 
 def ko_result(min_dmg: int, max_dmg: int, hp: int) -> KOResult:
+    from i18n import t
+
     if max_dmg <= 0:
-        return KOResult(None, None, "데미지 없음 (무효)")
+        return KOResult(None, None, t("ko_none"))
 
     best = math.ceil(hp / max_dmg)
     guaranteed = math.ceil(hp / min_dmg) if min_dmg > 0 else None
 
     if guaranteed == 1:
-        label = "확정 1타 (OHKO)"
+        label = t("ko_ohko")
     elif guaranteed is not None and guaranteed == best:
-        label = f"확정 {guaranteed}타 ({guaranteed}HKO)"
+        label = t("ko_nhko", n=guaranteed)
     elif guaranteed is not None:
-        label = f"{best}~{guaranteed}타 (난수 {best}타)"
+        label = t("ko_rangehko", best=best, guar=guaranteed)
     else:
-        label = f"최소 {best}타 (난수)"
+        label = t("ko_minhko", best=best)
 
     return KOResult(guaranteed_hits=guaranteed, best_hits=best, label=label)

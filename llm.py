@@ -9,6 +9,15 @@ if TYPE_CHECKING:
     from faceoff import FaceoffResult
 
 
+def _lang_instruction() -> str:
+    """Tell the model which language to answer in, matching the UI."""
+    from i18n import get_language
+
+    if get_language() == "ko":
+        return "Respond in Korean (한국어로 답변하세요)."
+    return "Respond in English."
+
+
 def build_prompt(comp: SpeedComparison) -> str:
     lines = [
         f"You are a competitive Pokemon analyst. Analyze this speed comparison:",
@@ -52,6 +61,8 @@ def build_prompt(comp: SpeedComparison) -> str:
             "2. What the slower one needs to outspeed (Scarf, EV, etc.)",
             "3. Trick Room considerations if relevant",
             "4. Brief competitive advice for this speed matchup",
+            "",
+            _lang_instruction(),
         ]
     )
 
@@ -99,6 +110,8 @@ def build_damage_prompt(matrix: DamageMatrix) -> str:
         "2. What investment the attacker needs to secure a KO",
         "3. What investment the defender needs to survive",
         "4. Brief competitive advice for this matchup",
+        "",
+        _lang_instruction(),
     ])
 
     return "\n".join(lines)
@@ -141,6 +154,8 @@ def build_faceoff_prompt(result: "FaceoffResult") -> str:
         "of speed and abilities (e.g. Levitate-style immunities), and one piece "
         "of competitive advice. Note that each side's move is a single heuristic "
         "pick (highest STAB x power x type-effectiveness), not a full moveset.",
+        "",
+        _lang_instruction(),
     ])
     return "\n".join(lines)
 
