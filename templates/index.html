@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POKÉCALC — Battle Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="glow-orb orb-a" aria-hidden="true"></div>
+  <div class="glow-orb orb-b" aria-hidden="true"></div>
+
+  <main class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <h1 class="logo" data-text="POKÉCALC">POKÉCALC</h1>
+        <p class="tagline" data-i18n="tagline">// competitive battle terminal</p>
+      </div>
+      <div class="controls">
+        <div class="level-ctl">
+          <label for="level" data-i18n="lv">LV</label>
+          <input id="level" type="number" min="1" max="100" value="{{ level }}" />
+        </div>
+        <div class="lang-toggle" role="group" aria-label="language">
+          <button data-lang="en" class="lang-btn">EN</button>
+          <button data-lang="ko" class="lang-btn active">한</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="modes" role="tablist">
+      <button class="mode-btn active" data-mode="speed"><span class="num">01</span><span data-i18n="mode_speed">SPEED</span></button>
+      <button class="mode-btn" data-mode="damage"><span class="num">02</span><span data-i18n="mode_damage">DAMAGE</span></button>
+      <button class="mode-btn" data-mode="faceoff"><span class="num">03</span><span data-i18n="mode_faceoff">FACE-OFF</span></button>
+    </nav>
+
+    <section class="arena">
+      <div class="slot" data-slot="a">
+        <span class="slot-tag" data-i18n="slot_a">FIGHTER A</span>
+        <div class="search-wrap">
+          <input class="poke-input" data-for="a" type="text" autocomplete="off"
+                 placeholder="garchomp…" spellcheck="false" />
+          <ul class="suggest" data-suggest="a"></ul>
+        </div>
+        <div class="card-mount" data-card="a"></div>
+      </div>
+
+      <div class="versus">
+        <div class="vs-bolt">VS</div>
+        <button class="fire-btn" id="fire">
+          <span data-i18n="calc">CALCULATE</span>
+          <span class="fire-arrow">▸</span>
+        </button>
+        <div class="move-panel" id="move-panel">
+          <span class="mp-tag" data-i18n="move_cfg">MOVE CONFIG</span>
+          <input id="mv-name" type="text" placeholder="move name (opt)" spellcheck="false" />
+          <div class="mp-grid">
+            <label>POW<input id="mv-power" type="number" min="1" max="999" value="80" /></label>
+            <label>HITS<input id="mv-hits" type="number" min="1" max="10" value="1" /></label>
+          </div>
+          <div class="mp-cat" id="mv-cat">
+            <button data-cat="Physical" class="active">PHYS</button>
+            <button data-cat="Special">SPEC</button>
+          </div>
+          <select id="mv-type">
+            {% for t in types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="slot" data-slot="b">
+        <span class="slot-tag" data-i18n="slot_b">FIGHTER B</span>
+        <div class="search-wrap">
+          <input class="poke-input" data-for="b" type="text" autocomplete="off"
+                 placeholder="rotom-wash…" spellcheck="false" />
+          <ul class="suggest" data-suggest="b"></ul>
+        </div>
+        <div class="card-mount" data-card="b"></div>
+      </div>
+    </section>
+
+    <section class="readout" id="readout">
+      <div class="idle-hint">
+        <p class="idle-big" data-i18n="idle">SELECT TWO FIGHTERS</p>
+        <p class="idle-sub" data-i18n="idle_sub">choose a mode · pick A &amp; B · hit calculate</p>
+      </div>
+    </section>
+
+    <footer class="footplate">
+      <span data-i18n="foot">reuses the TUI engine · Gen VI–IX cartridge damage order</span>
+    </footer>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
